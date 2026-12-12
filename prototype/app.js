@@ -477,6 +477,8 @@ function leadSuccess(leadId) {
         </li>
       </ol>
 
+      <p class="track-note">Заявка уходит только в этот сервис — мы не перепродаём лиды нескольким мастерским.</p>
+
       <div class="promo">
         <b>${esc(lead.promo)}</b>
         <span>−10% на первый ремонт</span>
