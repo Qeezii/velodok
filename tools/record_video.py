@@ -177,6 +177,32 @@ class Demo:
     def wait(self, seconds: float) -> None:
         self.page.wait_for_timeout(max(0, int(seconds * 1000)))
 
+    def filler(self, seconds: float) -> None:
+        """Живой кадр в паузах: курсор плавно покачивается, а не стоит на месте."""
+        if seconds < 1.0:
+            self.wait(seconds)
+            return
+        end = time.monotonic() + seconds
+        step = 0
+        while True:
+            left = end - time.monotonic()
+            if left <= 0.06:
+                break
+            step += 1
+            dx = 15 if step % 2 else -15
+            dy = 9 if step % 3 else -7
+            self.page.evaluate(
+                "([dx,dy]) => { const c = document.getElementById('__cursor');"
+                " if (c) { c.style.marginLeft = (-10 + dx) + 'px';"
+                " c.style.marginTop = (-10 + dy) + 'px'; } }",
+                [dx, dy],
+            )
+            self.wait(min(1.7, left))
+        self.page.evaluate(
+            "() => { const c = document.getElementById('__cursor');"
+            " if (c) { c.style.marginLeft = '-10px'; c.style.marginTop = '-10px'; } }"
+        )
+
     def cursor(self, selector: str, settle: float = 0.42) -> None:
         self.page.evaluate(
             "(s) => { const e = document.querySelector(s);"
@@ -333,10 +359,10 @@ def segments():
          "берут ли вашу модель и есть ли подмена. В прототипе прогон имитируется — смотрите лог: "
          "одна карточка не подтвердилась и ушла менеджеру. Один прогон по городу — около сорока рублей.",
          s_agent, 0.3),
-        ("08-economics", "Вот заявка Игоря — это лид. Сервис получает клиента, платформа продаёт "
-         "подписку за размещение и лиды, пользователь не платит. Три тысячи рублей в месяц: при чеке "
-         "две тысячи и марже семьсот мастерской хватает пяти ремонтов — примерно одиннадцати заявок. "
-         "Проверяем на пилоте: десять контрактов и их продления.", s_economics, 0.3),
+        ("08-economics", "Вот заявка Игоря — это лид. Пользователь не платит: платит мастерская — "
+         "подписка три тысячи рублей в месяц. При чеке две тысячи и марже семьсот ей хватает пяти "
+         "ремонтов — примерно одиннадцати заявок. Проверяем на пилоте: десять контрактов и их продления.",
+         s_economics, 0.3),
         ("09-back", "Возвращаемся в каталог: карточки обновились, у проблемной — предупреждение. "
          "Ценность «цена сверена сегодня» видна.", s_back, 0.5),
         ("10-rental", "Прокаты — второй поток выручки: подменный велосипед на время ремонта, "
@@ -352,8 +378,9 @@ def segments():
         ("13-later", "Что сознательно оставили за рамками: настоящий парсинг и модель, карта вместо схемы, "
          "кабинет сервиса, оплата подписки, эс-эм-эс.", s_later, 0.4),
         ("14-tools", "Какие инструменты помогли: канва и данные — из первого домашнего задания, прототип "
-         "собран ассистентом OpenCode на модели DeepSeek четвёртая точка один Flash, вёрстка и скрипты "
-         "без сборки. Спасибо за внимание.", s_tools, 0.5),
+         "собран ассистентом OpenCode на модели DeepSeek четвёртая точка один Flash. Интерфейс — "
+         "обычные HTML, CSS и JavaScript, без сборщика и фреймворков: файлы открываются как есть. "
+         "Спасибо за внимание.", s_tools, 0.5),
     ]
 
 
@@ -545,7 +572,7 @@ def main() -> int:
             duration = max(item["audio"] + GAP, spent + 0.4)
             remaining = duration - spent
             if remaining > 0:
-                demo.wait(remaining)
+                demo.filler(remaining)
             timeline.append({"text": item["text"], "wav": item["wav"],
                              "start": start + offset, "duration": duration})
             print(f"  {item['slug']}: start {start + offset:6.1f}s  audio {item['audio']:5.1f}s  seg {duration:5.1f}s  | {demo.drain()}")
