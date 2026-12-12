@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>ВелоРядом — серия 2 на Gemini</title>
+<style>
+  @font-face { font-family: Onest; src: url("../../prototype/fonts/onest-cyr.woff2") format("woff2"); font-weight: 100 900; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 36px; background: #dfe3dd; color: #101418; font-family: Onest, sans-serif; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -.02em; }
+  .lead { color: #3f4a55; font-size: 14.5px; margin: 0 0 26px; max-width: 70ch; line-height: 1.5; }
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
+  .card { background: #fff; border: 1px solid #dfe3dd; border-radius: 16px; padding: 16px; }
+  .card img { width: 100%; display: block; border-radius: 10px; }
+  .meta { display: flex; align-items: baseline; gap: 10px; margin-top: 12px; }
+  .name { font-size: 15px; font-weight: 700; }
+  .file { font-size: 12px; color: #6f7a85; }
+  .why { font-size: 13px; line-height: 1.45; color: #3f4a55; margin: 6px 0 0; }
+  .pick { outline: 2px solid #1b4dd8; outline-offset: 2px; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 700; color: #1b4dd8; border: 1px solid #c9d6f5; background: #eef3ff; border-radius: 999px; padding: 2px 8px; margin-left: 6px; }
+</style>
+</head>
+<body>
+<h1>Серия 2 — google/gemini-2.5-flash-image</h1>
+<p class="lead">Шесть новых трактовок: чистый силуэт, неоновый контур и попытки в одну линию. Слева-сверху — то, что ближе всего к знаку.</p>
+<div class="grid" id="grid"></div>
+<script>
+const M = [
+  { f: "clean-1.png", n: "Силуэт", w: "Низкий корпус, двойные обода, седловина и нос. Читается как светоцикл, лучшее в серии. Чёрный на белом — легко перевести в вектор.", pick: true },
+  { f: "clean-2.png", n: "Силуэт в лайме", w: "То же в твоём цвете на чёрном. Готово к тёмной плашке в шапке.", pick: true },
+  { f: "clean-3.png", n: "Неоновый контур", w: "Контурная версия: красиво светится, но деталей много — в 16 px рассыпется." },
+  { f: "glow-1.png", n: "Неоновая вывеска", w: "Мягкое свечение, читается как настоящий неон. Для фавикона слишком тонко." },
+  { f: "hero-1.png", n: "Одно колесо", w: "Эксперимент: одно большое колесо и хвост. Вышло похоже на удочку." },
+  { f: "hero-2.png", n: "Одна линия", w: "Непрерывная линия. Читается как рыба, а не транспорт." }
+];
+document.getElementById("grid").innerHTML = M.map((m, i) => `
+  <div class="card">
+    <img class="${m.pick ? '' : ''}" src="${m.f}" alt="">
+    <div class="meta"><span class="name">${i + 1}. ${m.n}</span><span class="file">${m.f}</span>${m.pick ? '<span class="badge">кандидат</span>' : ''}</div>
+    <p class="why">${m.w}</p>
+  </div>`).join("");
+</script>
+</body>
+</html>

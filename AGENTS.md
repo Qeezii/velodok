@@ -1,4 +1,4 @@
-# AGENTS.md — контекст проекта «ВелоРядом»
+# AGENTS.md — контекст проекта «ВелоДок»
 
 Домашняя база знаний: `C:\Users\alexe\personal_assistant`, заметка проекта —
 `knowledge/projects/velo-aggregator.md`. Код правится только из этой папки.

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>ВелоРядом — генерации Gemini</title>
+<style>
+  @font-face { font-family: Onest; src: url("../../prototype/fonts/onest-cyr.woff2") format("woff2"); font-weight: 100 900; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 40px; background: #e9ece8; color: #101418; font-family: Onest, sans-serif; -webkit-font-smoothing: antialiased; }
+  h1 { font-size: 28px; letter-spacing: -.02em; margin: 0 0 6px; }
+  .lead { color: #3f4a55; font-size: 15px; margin: 0 0 28px; max-width: 68ch; line-height: 1.5; }
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
+  .card { background: #fff; border: 1px solid #dfe3dd; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+  .shot { background: #fff; display: grid; place-items: center; border-radius: 10px; overflow: hidden; }
+  .shot img { width: 100%; display: block; }
+  .meta { display: flex; align-items: baseline; gap: 10px; }
+  .name { font-size: 15px; font-weight: 700; }
+  .file { font-size: 12px; color: #6f7a85; }
+  .why { font-size: 13px; line-height: 1.45; color: #3f4a55; margin: 0; }
+  .strip { display: flex; align-items: flex-end; gap: 18px; border-top: 1px solid #eef0ec; padding-top: 10px; }
+  .strip img { image-rendering: auto; width: 96px; }
+  .strip img.s48 { width: 48px; }
+  .strip img.s24 { width: 24px; }
+  .strip figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  figcaption { font-size: 11px; color: #6f7a85; }
+</style>
+</head>
+<body>
+<h1>Генерации Gemini 2.5 Flash Image</h1>
+<p class="lead">Шесть трактовок через polza.ai. Чёрное на белом, без текста. Внизу каждой — тот же файл в 96 / 48 / 24 px: видно, что выживает. Выбираем идею, потом я перерисовываю её в чистый SVG — растровая картинка в шапку не годится.</p>
+<div class="grid" id="grid"></div>
+<script>
+const M = [
+  { f: "cycle.png", n: "Светоцикл", w: "Низкий футуристичный аппарат: большое колесо, капсула корпуса, малое заднее и скоростные линии." },
+  { f: "tron.png", n: "Мотоцикл из Трона", w: "Буквальный силуэт спортбайка в профиль. Читается сразу, но это картинка мотоцикла, а не знак." },
+  { f: "gem-1.png", n: "Колесо и след", w: "Круг-колесо, вырез в ободе и три следа позади. Ближе к знаку, чем к иллюстрации." },
+  { f: "beam.png", n: "Два колеса и луч", w: "Два колеса, втулка и диагональный луч. Похоже на велосипед в движении, минус — разный вес колёс." },
+  { f: "vee.png", n: "Монограмма V", w: "Два колеса-обода на букве V. Красиво, но это V, а не В, и низ читается как сердце." },
+  { f: "scoot.png", n: "Самокат", w: "Инверсия: белое на чёрном. Пиктограмма, а не знак." }
+];
+document.getElementById("grid").innerHTML = M.map((m, i) => `
+  <div class="card">
+    <div class="shot"><img src="${m.f}" alt=""></div>
+    <div class="meta"><span class="name">${i + 1}. ${m.n}</span><span class="file">${m.f}</span></div>
+    <p class="why">${m.w}</p>
+    <div class="strip">
+      <figure><img src="${m.f}"><figcaption>96</figcaption></figure>
+      <figure><img class="s48" src="${m.f}"><figcaption>48</figcaption></figure>
+      <figure><img class="s24" src="${m.f}"><figcaption>24</figcaption></figure>
+    </div>
+  </div>`).join("");
+</script>
+</body>
+</html>

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>ВелоРядом — серия про вело и ремонт</title>
+<style>
+  @font-face { font-family: Onest; src: url("../../prototype/fonts/onest-cyr.woff2") format("woff2"); font-weight: 100 900; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 36px; background: #dfe3dd; color: #101418; font-family: Onest, sans-serif; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -.02em; }
+  .lead { color: #3f4a55; font-size: 14.5px; margin: 0 0 26px; max-width: 72ch; line-height: 1.5; }
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
+  .card { background: #fff; border: 1px solid #dfe3dd; border-radius: 16px; padding: 16px; }
+  .card img { width: 100%; display: block; border-radius: 10px; background: #06090c; }
+  .meta { display: flex; align-items: baseline; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+  .name { font-size: 15px; font-weight: 700; }
+  .file { font-size: 12px; color: #6f7a85; }
+  .why { font-size: 13px; line-height: 1.45; color: #3f4a55; margin: 6px 0 0; }
+  .badge { font-size: 11px; font-weight: 700; color: #1b4dd8; border: 1px solid #c9d6f5; background: #eef3ff; border-radius: 999px; padding: 2px 8px; }
+  .badge.warn { color: #8a4b00; border-color: #f0d4ad; background: #fdf3e4; }
+</style>
+</head>
+<body>
+<h1>Серия про вело, ремонт и курьеров</h1>
+<p class="lead">Тот же неоновый язык, но тема наша: велосипед, ремонт, доставка. Модель — google/gemini-2.5-flash-image через polza.</p>
+<div class="grid" id="grid"></div>
+<script>
+const M = [
+  { f: "v5-glyph.png", n: "Велосипед-глиф", w: "Два крупных обода, простая рама, руль и седло. Самое близкое к знаку: минимум деталей, читается в мелком размере. Кандидат.", b: "кандидат" },
+  { f: "v3-cross.png", n: "Колесо и ключ", w: "Колесо с косыми спицами и гаечный ключ по диагонали. Про ремонт, а не про транспорт. Хорош как значок категории «ремонт».", b: "кандидат" },
+  { f: "v1-bike.png", n: "Велосипед контуром", w: "Тонкий контурный велосипед. Красиво светится, но линий много — в 16 px поплывёт.", b: "осторожно" },
+  { f: "v2-wrench.png", n: "Рама-ключ", w: "Идея «рама из ключа» не сложилась: вилка читается как челюсть, общий силуэт мутный.", b: "нет" },
+  { f: "v4-courier.png", n: "Курьер", w: "Курьер с коробкой — точно про наш сценарий, но это иллюстрация: в иконку не сжимается. Годится для обложки/экрана загрузки.", b: "не знак" },
+  { f: "v6-pin.png", n: "Пин и колесо", w: "Пин с колесом внизу. Идея «рядом» есть, но нижнее колесо читается как леденец.", b: "нет" }
+];
+document.getElementById("grid").innerHTML = M.map((m, i) => `
+  <div class="card">
+    <img src="${m.f}" alt="">
+    <div class="meta"><span class="name">${i + 1}. ${m.n}</span><span class="file">${m.f}</span>
+      <span class="badge ${m.b === 'кандидат' ? '' : 'warn'}">${m.b}</span></div>
+    <p class="why">${m.w}</p>
+  </div>`).join("");
+</script>
+</body>
+</html>
