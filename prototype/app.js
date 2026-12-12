@@ -145,6 +145,24 @@ function tags(s) {
   return out.join('');
 }
 
+function checksBlock(s) {
+  if (!s.checks?.length) return '';
+  const items = s.checks.map((c) => {
+    const when = c.date ? freshness(c.date).label : 'нет данных';
+    return `
+      <li class="check check-${esc(c.state)}">
+        <i class="dot"></i>
+        <b>${esc(c.label)}</b>
+        <span>${esc(c.value)}</span>
+        <em>${esc(c.source)}, ${esc(when)}</em>
+      </li>`;
+  }).join('');
+  return `
+    <h2 class="section-title">Что проверено</h2>
+    <ul class="checks">${items}</ul>
+    <p class="checks-foot">Проверка входит в тариф сервиса. Платное размещение помечается «Партнёр» и не влияет ни на проверку фактов, ни на порядок выдачи: он всегда по расстоянию.</p>`;
+}
+
 function row(s) {
   return `
     <a class="row" href="#/service/${esc(s.id)}" data-id="${esc(s.id)}">
@@ -152,6 +170,7 @@ function row(s) {
         <div class="row-name">
           <h3>${esc(s.name)}</h3>
           <span class="row-kind">${esc(s.kindLabel)}</span>
+          ${s.partner ? '<span class="paid">Партнёр · оплачено</span>' : ''}
         </div>
         <p class="row-desc">${esc(s.description)}</p>
         <div class="row-status">
@@ -217,7 +236,7 @@ function mapPanel(results) {
 /* ---------- views ---------- */
 
 function viewSearch() {
-  const results = data.services.filter(matches);
+  const results = [...data.services].sort((a, b) => a.distanceKm - b.distanceKm).filter(matches);
   const checked = data.services.filter((s) => freshness(s.lastChecked).fresh).length;
   const manual = data.services.filter((s) => s.needsManual).length;
   const total = data.services.length;
@@ -323,6 +342,7 @@ function viewService(id) {
       </header>
 
       <div class="detail-status">
+        ${s.partner ? '<span class="paid">Партнёр · оплачено</span>' : ''}
         ${statusLine(s)}
         ${tags(s)}
         <span class="detail-note">${esc(s.statusNote)}</span>
@@ -331,6 +351,8 @@ function viewService(id) {
       <div class="detail-grid">
         <div class="detail-body">
           <p class="detail-lead">${esc(s.description)}</p>
+
+          ${checksBlock(s)}
 
           <h2 class="section-title">Цены</h2>
           <ul class="price-list">
@@ -492,9 +514,15 @@ function viewAgent() {
     <div class="page-head">
       <div>
         <h1>Пульт агента <span class="page-tag">имитация</span></h1>
-        <p>Раз в сутки агент обходит сайты сервисов, 2ГИС и Telegram-каналы, сверяет цены и график. Здесь видно, что он нашёл и где нужен человек.</p>
+        <p>Раз в сутки агент обходит сайты сервисов, 2ГИС и Telegram-каналы: цена и график. Готовность взять конкретную модель, подмену и очередь уточняет звонком раз в 30 дней — поэтому у каждого факта своя дата.</p>
       </div>
       <a class="btn btn-ghost" href="#/">← В каталог</a>
+    </div>
+
+    <div class="check-plan">
+      <div><b>Каждый день, автоматически</b><span>цена, график, что написано на сайте</span></div>
+      <div><b>Раз в 30 дней, звонком</b><span>берут ли вашу модель, подмена, очередь</span></div>
+      <div><b>Платное место</b><span>помечено «Партнёр», не влияет на проверку и порядок выдачи</span></div>
     </div>
 
     <div class="metrics">
