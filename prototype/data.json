@@ -14,7 +14,7 @@
   "services": [
     {
       "id": "moped-dok",
-      "name": "МопедДок",
+      "name": "МопедМастер",
       "kind": "service",
       "kindLabel": "Сервис",
       "district": "Советский",
