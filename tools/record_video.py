@@ -12,18 +12,20 @@ ffmpeg склеивает видео + голос и вжигает субтит
     PIPER_DATA    путь к espeak-ng-data (по умолчанию рядом с моделью)
 """
 
+import base64
+import hashlib
 import json
 import os
 import re
 import subprocess
 import sys
 import time
+import urllib.request
 import wave
 from array import array
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
-from piper import PiperVoice
 
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / "build"
@@ -44,6 +46,16 @@ DEFAULT_VOICE = Path(
         Path(os.environ.get("TEMP", "")) / "opencode" / "piper" / "voices" / "ru_RU-dmitri-medium.onnx",
     )
 )
+
+# Озвучка: по умолчанию облачная через Polza, локальный Piper — как резерв.
+TTS_ENGINE = os.environ.get("TTS_ENGINE", "polza").lower()
+POLZA_URL = "https://api.polza.ai/v1/audio/speech"
+TTS_MODEL = os.environ.get("TTS_MODEL", "google/gemini-3.8-flash-tts")
+TTS_VOICE = os.environ.get("TTS_VOICE", "Charon")
+TTS_SPEED = float(os.environ.get("TTS_SPEED", "1.0"))
+TTS_RATE_RUB = 1700.0  # ₽ за 1 млн символов, оценка для google/gemini-3.8-flash-tts
+TTS_LIMIT_RUB = float(os.environ.get("TTS_LIMIT_RUB", "50"))
+START_PAUSE = 1.6  # тишина перед первой фразой, сек
 
 CURSOR_JS = r"""
 () => {
@@ -69,13 +81,70 @@ CURSOR_JS = r"""
 
 # ---------- голос ----------
 
-def synth(voice: PiperVoice, text: str, slug: str) -> Path:
-    VOICE_DIR.mkdir(parents=True, exist_ok=True)
+def normalize_speech(text: str) -> str:
+    """Что читает синтезатор: без сокращений, которые звучат обрубленно."""
+    text = re.sub(r"э-мопед(ы|ов|ами|ах|у|а)?", lambda m: "электромопед" + (m.group(1) or ""), text)
+    text = text.replace("э-вело", "электровело")
+    text = text.replace("OpenCode", "опен код")
+    text = text.replace("DeepSeek", "дипсик")
+    text = text.replace("Flash", "флэш")
+    text = text.replace("2ГИС", "два гис")
+    return text
+
+
+def cache_path(slug: str, text: str) -> Path:
+    key = hashlib.sha1(
+        f"{TTS_ENGINE}|{TTS_MODEL}|{TTS_VOICE}|{TTS_SPEED}|{slug}|{text}".encode()
+    ).hexdigest()[:10]
+    return VOICE_DIR / f"{slug}-{key}.wav"
+
+
+def synth_polza(text: str, slug: str) -> Path:
+    path = cache_path(slug, text)
+    if path.exists():
+        return path
+    key = os.environ.get("POLZA_API_KEY")
+    if not key:
+        raise RuntimeError("нет POLZA_API_KEY для облачной озвучки")
+    payload = {
+        "input": text,
+        "response_format": "mp3",
+        "model": TTS_MODEL,
+        "voice": TTS_VOICE,
+    }
+    if TTS_SPEED != 1.0 and "gemini" not in TTS_MODEL:
+        payload["speed"] = TTS_SPEED
+    req = urllib.request.Request(
+        POLZA_URL,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(req, timeout=180) as resp:
+        obj = json.loads(resp.read().decode("utf-8"))
+    audio = obj["audio"]
+    if audio.startswith("data:"):
+        audio = audio.split(",", 1)[1]
+    mp3 = VOICE_DIR / f"{slug}.mp3"
+    mp3.write_bytes(base64.b64decode(audio))
+    subprocess.run(
+        ["ffmpeg", "-y", "-v", "error", "-i", str(mp3), "-ar", str(RATE), "-ac", "1", str(path)],
+        check=True,
+    )
+    usage = obj.get("usage") or {}
+    cost = float(usage.get("cost_rub") or 0)
+    print(f"    tts {slug}: {usage.get('characters')} chars, {cost:.2f} RUB")
+    return path
+
+
+def synth_piper(voice, text: str, slug: str) -> Path:
     path = VOICE_DIR / f"{slug}.wav"
     if path.exists():
         return path
+    from piper import SynthesisConfig
+
+    cfg = SynthesisConfig(length_scale=1.15, sentence_silence=0.2, noise_scale=0.6, noise_w_scale=0.8)
     with wave.open(str(path), "wb") as w:
-        voice.synthesize_wav(text, w)
+        voice.synthesize_wav(text, w, syn_config=cfg)
     return path
 
 
@@ -235,33 +304,34 @@ def segments():
 
     return [
         ("01-intro", "Мы делаем ВелоДок — агрегатор сервисов и проката велосипедов, "
-         "электровелосипедов и электромопедов. Проблема: курьеру с вставшей техникой "
-         "нужен сервис сегодня, а в картах нет фильтра по его технике и нет цены до звонка.",
+         "электровелосипедов и электромопедов. Проблема: курьеру с неисправной техникой нужен "
+         "сервис сегодня, а в Яндекс Картах нет фильтра по его технике и нет цены до звонка — "
+         "только список адресов и телефонов.",
          s_intro, 0.4),
         ("02-hypothesis", "Гипотеза: если показать цену, расстояние и когда карточка проверена, "
-         "человек с вставшей техникой дойдёт до заявки в специализированном сервисе, а не будет "
-         "звонить по картам. Почему этот сценарий: техника — это доход курьера, день простоя стоит "
-         "четыре-пять тысяч рублей, а решение принимается за минуты. Отличие от карт — фильтр "
-         "по э-мопедам, цена до звонка и свежесть карточки.",
+         "человек с неисправной техникой дойдёт до заявки в специализированном сервисе, а не будет "
+         "обзванивать карты. Техника — это доход курьера: день простоя стоит четыре-пять тысяч, "
+         "решают минуты. Отличие от Яндекс Карт: фильтр по электромопедам, цена до звонка и дата "
+         "проверки у каждого факта.",
          s_hypothesis, 0.3),
         ("03-scenario", "Сценарий: Игорь, курьер. Утром не завёлся мопед — день без денег. "
-         "Он ищет ремонт рядом.", s_scenario, 0.6),
+         "Он открывает ВелоДок и пишет, что случилось.", s_scenario, 0.6),
         ("04-results", "Видит карточки с ценой, расстоянием и меткой «цена сверена сегодня». "
          "Включает «Срочно» — остаются те, кто примет сегодня. У проката метка «партнёр, оплачено»: "
          "платное место видно, но не влияет ни на проверку, ни на порядок выдачи — сортировка всегда по расстоянию.",
          s_results, 0.5),
-        ("05-card", "Открывает карточку. Берут э-мопеды, диагностика бесплатно, ремонт от тысячи пятисот. "
-         "Главное — блок «Что проверено»: цена и график сверены сегодня с сайта, «берут ли э-мопед» "
-         "и подмена — звонком, у каждого факта своя дата. Если не проверено, так и написано. "
+        ("05-card", "Открывает карточку. Берут электромопеды, диагностика бесплатно, ремонт от тысячи "
+         "пятисот. Главное — блок «Что проверено»: цена и график сверены сегодня с сайта, «берут ли мой "
+         "мопед» и подмена — звонком, у каждого факта своя дата. Если не проверено, так и написано. "
          "Гарантия: факт не подтвердился — снимаем метку, три расхождения за девяносто дней — "
          "месяц подписки бесплатно.", s_card, 0.3),
         ("06-lead", "Оставляет заявку: имя, телефон, «как можно скорее». Получает номер и промокод. "
          "В рабочей версии сервис перезвонит, здесь заявка остаётся в браузере — это заглушка.",
          s_lead, 0.4),
         ("07-agent", "Откуда метки: каждый день ИИ-агент обходит сайты сервисов, два гис и "
-         "телеграм-каналы и сверяет цены. В прототипе прогон имитируется — смотрите лог. "
-         "Одна карточка не подтвердилась и ушла менеджеру — так и должно быть. "
-         "Один такой прогон по городу стоит около сорока рублей — дешевле одного звонка менеджера.",
+         "телеграм-каналы, собирает цены и график. Раз в тридцать дней менеджер звонит и уточняет, "
+         "берут ли вашу модель и есть ли подмена. В прототипе прогон имитируется — смотрите лог: "
+         "одна карточка не подтвердилась и ушла менеджеру. Один прогон по городу — около сорока рублей.",
          s_agent, 0.3),
         ("08-economics", "Вот заявка Игоря — это лид. Сервис получает клиента, платформа продаёт "
          "подписку за размещение и лиды, пользователь не платит. Три тысячи рублей в месяц: при чеке "
@@ -275,11 +345,10 @@ def segments():
         ("11-proof", "Гипотезу проверили на тринадцати интервью: восемь курьеров и пять мастерских, "
          "ответы моделей по заданным ролям. Совпало главное: простой один-два дня, приезжали зря семь "
          "из восьми, решает «берут ли мою модель», а мастерские боятся перепродажи лида. Это гипотезы, "
-         "а не доказательство: живые интервью и прозвон впереди. Рынок Казани — восемьдесят-девяносто "
-         "пять точек ремонта, потолок пять-восемь миллионов рублей в год.", s_proof, 0.4),
-        ("12-scale", "Дальше — шестнадцать городов-миллионников: это шестьдесят-восемьдесят миллионов "
-         "рублей в год при той же модели. Первый шаг — пилот в Казани и десять платящих "
-         "мастерских с продлением.", s_scale, 0.4),
+         "а не доказательство: живые интервью впереди.", s_proof, 0.4),
+        ("12-scale", "Рынок Казани — восемьдесят-девяносто пять точек ремонта, потолок пять-восемь "
+         "миллионов рублей в год. Дальше — шестнадцать городов-миллионников: шестьдесят-восемьдесят "
+         "миллионов при той же модели. Первый шаг — пилот и десять платящих мастерских.", s_scale, 0.4),
         ("13-later", "Что сознательно оставили за рамками: настоящий парсинг и модель, карта вместо схемы, "
          "кабинет сервиса, оплата подписки, эс-эм-эс.", s_later, 0.4),
         ("14-tools", "Какие инструменты помогли: канва и данные — из первого домашнего задания, прототип "
@@ -411,14 +480,31 @@ def main() -> int:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 
     model = DEFAULT_VOICE
-    if not model.exists():
-        print(f"нет модели голоса: {model}")
+    voice = None
+    if TTS_ENGINE == "piper":
+        if not model.exists():
+            print(f"нет модели голоса: {model}")
+            return 1
+        from piper import PiperVoice
+
+        voice = PiperVoice.load(str(model))
+    elif not os.environ.get("POLZA_API_KEY"):
+        print("нет POLZA_API_KEY: задайте TTS_ENGINE=piper для локальной озвучки")
         return 1
-    voice = PiperVoice.load(str(model))
 
     plan = []
-    for slug, text, run, lead in segments():
-        wav = synth(voice, text, slug)
+    items = segments()
+    chars = sum(len(normalize_speech(text)) for _, text, _, _ in items)
+    if TTS_ENGINE == "polza":
+        estimate = chars * TTS_RATE_RUB / 1e6
+        print(f"ozvuchka: {chars} simvolov, ocenka {estimate:.1f} RUB (limit {TTS_LIMIT_RUB:.0f})")
+        if estimate > TTS_LIMIT_RUB:
+            print("stop: ocenka vyshe limita")
+            return 1
+
+    for slug, text, run, lead in items:
+        speech = normalize_speech(text)
+        wav = synth_polza(speech, slug) if TTS_ENGINE == "polza" else synth_piper(voice, speech, slug)
         plan.append({"slug": slug, "text": text, "run": run, "lead": lead,
                      "wav": wav, "audio": wav_seconds(wav)})
     total_audio = sum(p["audio"] for p in plan)
@@ -442,9 +528,15 @@ def main() -> int:
         page.wait_for_selector(".row", timeout=20000)
         page.evaluate("() => window.scrollTo(0, 0)")
         page.wait_for_timeout(1300)
+        perf0 = page.evaluate("() => performance.now()")
 
         demo = Demo(page)
+        demo.wait(START_PAUSE)
         t0 = time.monotonic()
+        perf_t0 = page.evaluate("() => performance.now()")
+        # Видео пишется с момента создания страницы; всё остальное считаем от t0.
+        offset = (perf_t0 - perf0) / 1000.0
+        print(f"  video offset: {offset:.2f} s")
         timeline = []
         for item in plan:
             start = time.monotonic() - t0
@@ -455,8 +547,8 @@ def main() -> int:
             if remaining > 0:
                 demo.wait(remaining)
             timeline.append({"text": item["text"], "wav": item["wav"],
-                             "start": start, "duration": duration})
-            print(f"  {item['slug']}: start {start:6.1f}s  audio {item['audio']:5.1f}s  seg {duration:5.1f}s  | {demo.drain()}")
+                             "start": start + offset, "duration": duration})
+            print(f"  {item['slug']}: start {start + offset:6.1f}s  audio {item['audio']:5.1f}s  seg {duration:5.1f}s  | {demo.drain()}")
 
         page.wait_for_timeout(1500)
         video_path = Path(page.video.path()) if page.video else None
