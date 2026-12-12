@@ -48,6 +48,9 @@ python tools/check.py
 | `docs/research-plan.md` | как заменить синтетику живыми интервью и звонками |
 | `docs/call-sheet.csv` | таблица для прозвона 10 мастерских |
 | `docs/review-opus.md` | независимый ревью Claude Opus 5.5 и разбор замечаний |
+| `docs/review-video.md` | ревью ролика по кадрам (Claude Opus 5.5 через vclaude) |
+| `docs/team-brief.md` | бриф для команды: продукт, рынок, экономика, что готово и что дальше |
+| `docs/team-brief.pdf` | тот же бриф на 4 страницах, сборка `tools/build_brief.py` |
 | `docs/design.md` | арт-дирекшн, источники практик и что изменено в дизайне v3 |
 | `tools/check.py` | fail-closed проверка данных и ссылок |
 | `tools/record_video.py` | запись скринкаста: Playwright + Piper + ffmpeg с субтитрами |
