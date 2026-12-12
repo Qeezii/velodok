@@ -222,11 +222,6 @@ function viewSearch() {
   const manual = data.services.filter((s) => s.needsManual).length;
   const total = data.services.length;
 
-  const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
-  const demo = data.product.demoDate.split('-').map(Number);
-  const dayNum = String(demo[2]);
-  const monthName = MONTHS[demo[1] - 1];
-
   const chips = CHIPS.map((c) => `
     <button class="chip ${state.chips.has(c.key) ? 'is-on' : ''}" data-chip="${c.key}" aria-pressed="${state.chips.has(c.key)}">${c.label}</button>
   `).join('');
@@ -237,7 +232,6 @@ function viewSearch() {
 
   return `
     <section class="hero">
-      <p class="hero-date">${dayNum} ${monthName}, суббота. Город-миллионник.</p>
       <h1>Ремонт и прокат рядом. <span class="hl">С ценой до звонка.</span></h1>
       <p class="hero-lede">Сервисы и прокаты, которые берут вашу технику: велосипед, э-вело, курьерский мопед или скутер. Цены и график агент проверяет каждый день.</p>
 
@@ -293,6 +287,7 @@ function viewSearch() {
       <div class="compare-copy">
         <h2>Почему не просто карты</h2>
         <p>Гипотеза прототипа: курьеру с вставшей техникой нужен фильтр по своей технике и цена до звонка. В картах ни того, ни другого нет — там общая масса точек.</p>
+        <p class="compare-note">Сравнение — иллюстрация гипотезы для прототипа, а не результат исследования.</p>
       </div>
       <table class="compare-table">
         <thead><tr><th>Критерий</th><th>ВелоДок</th><th>Карты</th></tr></thead>
@@ -370,8 +365,8 @@ function viewService(id) {
             <p class="order-price"><span>${s.kind === 'rental' ? 'за день' : 'от'}</span><b>${money(s.priceFrom)}</b></p>
             <p class="order-text">Сервис перезвонит, подтвердит цену и время. Заявка бесплатная.</p>
             <a class="btn btn-primary btn-block" href="#/lead/${esc(s.id)}">Оставить заявку</a>
-            <a class="order-phone" href="tel:${esc(s.phone.replace(/[^\d+]/g, ''))}">${esc(s.phone)}</a>
-            <p class="order-note">Номер видит только сервис.</p>
+            <a class="btn btn-ghost btn-block" href="tel:${esc(s.phone.replace(/[^\d+]/g, ''))}">Позвонить</a>
+            <p class="order-note">${esc(s.phone)} — тестовый номер, звонок никуда не уйдёт.</p>
           </div>
 
           <dl class="facts">
