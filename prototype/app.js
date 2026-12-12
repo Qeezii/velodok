@@ -35,6 +35,8 @@ const plural = (n, one, few, many) => {
 };
 
 const pad = (n) => String(n).padStart(2, '0');
+const km = (n) => String(n).replace('.', ',');
+const money = (n) => n.toLocaleString('ru-RU') + ' ₽';
 
 const daysBetween = (iso, todayIso) =>
   Math.round((new Date(todayIso + 'T00:00:00') - new Date(iso + 'T00:00:00')) / 86400000);
@@ -44,15 +46,13 @@ const freshness = (iso) => {
   const short = `${iso.slice(8, 10)}.${iso.slice(5, 7)}`;
   if (d <= 0) return { label: 'сегодня', fresh: true, days: 0, short };
   if (d === 1) return { label: 'вчера', fresh: true, days: 1, short };
-  return { label: `${d} дн. назад`, fresh: false, days: d, short };
+  return { label: `${d} ${plural(d, 'день', 'дня', 'дней')} назад`, fresh: false, days: d, short };
 };
 
-const openLabel = (s) =>
+const hoursLabel = (s) =>
   s.openUntil === 'круглосуточно' ? 'круглосуточно' : `до ${s.openUntil}`;
 
 const byId = (id) => data.services.find((s) => s.id === id);
-
-const money = (n) => n.toLocaleString('ru-RU') + ' ₽';
 
 function loadLeads() {
   try {
@@ -125,50 +125,93 @@ function matches(s) {
 
 /* ---------- shared markup ---------- */
 
-const CHECK = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6.5 4.5 9.5 10.5 2.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
-const ARROW = '<span aria-hidden="true">→</span>';
+const CHECK = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5 8 14l7.5-8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
-function stamp(s) {
-  if (s.needsManual) return '<span class="stamp stamp-warn">Требует менеджера</span>';
+function statusLine(s) {
+  if (s.needsManual) {
+    return '<span class="status"><i class="dot dot-warn"></i>Нужен менеджер</span>';
+  }
   const f = freshness(s.lastChecked);
-  if (f.fresh) return `<span class="stamp stamp-ok">${CHECK} Проверено ${f.short}</span>`;
-  return `<span class="stamp stamp-warn">Проверено ${f.label}</span>`;
+  const text = f.fresh
+    ? `Проверено ${f.label}`
+    : `Проверено ${f.label}`;
+  return `<span class="status"><i class="dot ${f.fresh ? 'dot-ok' : 'dot-warn'}"></i>${text}</span>`;
 }
 
-function stateTags(s) {
+function tags(s) {
   const out = [];
   if (s.urgent) out.push('<span class="tag tag-hot">Срочно</span>');
-  if (s.kind === 'rental') out.push('<span class="tag tag-rental">Прокат</span>');
-  s.special.slice(0, 2).forEach((x) => out.push(`<span class="tag">${esc(x)}</span>`));
+  if (s.kind === 'rental') out.push('<span class="tag tag-rent">Прокат</span>');
   return out.join('');
 }
 
-function row(s, i) {
+function row(s) {
   return `
-    <a class="row" href="#/service/${esc(s.id)}">
-      <span class="row-index">${pad(i + 1)}</span>
+    <a class="row" href="#/service/${esc(s.id)}" data-id="${esc(s.id)}">
       <div class="row-main">
-        <div class="row-title">
+        <div class="row-name">
           <h3>${esc(s.name)}</h3>
           <span class="row-kind">${esc(s.kindLabel)}</span>
         </div>
         <p class="row-desc">${esc(s.description)}</p>
-        <div class="row-tags">
-          ${stamp(s)}
-          ${stateTags(s)}
+        <div class="row-status">
+          ${statusLine(s)}
+          ${tags(s)}
         </div>
       </div>
-      <div class="row-meta">
-        <span>${s.distanceKm} км · ${esc(s.district)}</span>
-        <span>${openLabel(s)}</span>
-        <span>${s.rating} / 5 · ${s.reviewsCount} ${plural(s.reviewsCount, 'отзыв', 'отзыва', 'отзывов')}</span>
+      <div class="row-facts">
+        <span>${esc(s.district)} район</span>
+        <span>${km(s.distanceKm)} км</span>
+        <span>${hoursLabel(s)}</span>
+        <span>${String(s.rating).replace('.', ',')} из 5, ${s.reviewsCount} ${plural(s.reviewsCount, 'отзыв', 'отзыва', 'отзывов')}</span>
       </div>
       <div class="row-price">
-        <span class="row-from">${s.kind === 'rental' ? 'день' : 'от'}</span>
+        <span>${s.kind === 'rental' ? 'день' : 'от'}</span>
         <b>${money(s.priceFrom)}</b>
       </div>
-      <span class="row-arrow" aria-hidden="true">↗</span>
     </a>`;
+}
+
+function pins(results) {
+  return results.map((s) => `
+    <a class="pin ${s.kind === 'rental' ? 'pin-rent' : ''} ${s.needsManual ? 'pin-warn' : ''}"
+       href="#/service/${esc(s.id)}" data-id="${esc(s.id)}"
+       style="--x:${s.map.x}%;--y:${s.map.y}%"
+       aria-label="${esc(s.name)}, ${esc(s.district)} район, ${km(s.distanceKm)} км">
+      <span class="pin-tip">${esc(s.name)}</span>
+    </a>`).join('');
+}
+
+function mapPanel(results) {
+  return `
+    <aside class="map-card">
+      <div class="map-head">
+        <b>На схеме</b>
+        <span>${results.length} ${plural(results.length, 'точка', 'точки', 'точек')}</span>
+      </div>
+      <div class="map" role="group" aria-label="Схема расположения сервисов">
+        <svg class="map-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <rect width="100" height="100" fill="#e8ece7"/>
+          <rect x="61" y="72" width="31" height="21" rx="2" fill="#dcebc9"/>
+          <path d="M0 90 C18 84 30 94 50 88 S82 80 100 86 L100 100 L0 100 Z" fill="#d5e3ea"/>
+          <g stroke="#ffffff" stroke-width="4" stroke-linecap="square">
+            <path d="M15 0V100"/><path d="M32 0V100"/><path d="M48 0V100"/>
+            <path d="M64 0V100"/><path d="M82 0V100"/>
+            <path d="M0 18H100"/><path d="M0 36H100"/><path d="M0 52H100"/>
+            <path d="M0 70H100"/><path d="M0 84H100"/>
+          </g>
+          <path d="M0 58 L100 22" stroke="#ffffff" stroke-width="6"/>
+          <g fill="#97a197" font-family="Onest, sans-serif" font-size="2.7">
+            <text x="34" y="16">ул. Строителей</text>
+            <text x="52" y="34">пр-т Ленина</text>
+            <text x="66" y="68">ул. Мира</text>
+          </g>
+        </svg>
+        ${pins(results)}
+        <span class="you" style="--x:50%;--y:78%"><i></i>Вы</span>
+      </div>
+      <p class="map-foot">Схема расположения, не карта. Данные тестовые.</p>
+    </aside>`;
 }
 
 /* ---------- views ---------- */
@@ -194,44 +237,36 @@ function viewSearch() {
 
   return `
     <section class="hero">
-      <div class="hero-copy">
-        <p class="kicker"><i></i>Ремонт · прокат · курьерская техника</p>
-        <h1>Техника встала.<br><em>Рядом есть, кто починит.</em></h1>
-        <p class="hero-lede">Мастерские, прокаты и выездные бригады, которые берут именно вашу технику. Цены и график проверяет агент — обзванивать вслепую не нужно.</p>
+      <p class="hero-date">${dayNum} ${monthName}, суббота. Город-миллионник.</p>
+      <h1>Ремонт и прокат рядом. <span class="hl">С ценой до звонка.</span></h1>
+      <p class="hero-lede">Сервисы и прокаты, которые берут вашу технику: велосипед, э-вело, курьерский мопед или скутер. Цены и график агент проверяет каждый день.</p>
 
-        <form class="search" id="search-form">
-          <label class="search-label" for="search-input">Что случилось?</label>
-          <div class="search-row">
-            <input id="search-input" type="search" placeholder="Э-мопед не заводится" value="${esc(state.q)}" autocomplete="off" aria-label="Что случилось с техникой или что нужно найти">
-            <button type="submit"><span>Найти</span>${ARROW}</button>
-          </div>
-        </form>
-
-        <div class="presets">
-          <span class="presets-label">Частые запросы</span>
-          <button type="button" data-preset="urgent">Э-мопед срочно</button>
-          <button type="button" data-preset="rental">Подменный велосипед</button>
-          <button type="button" data-preset="today">Можно сегодня</button>
+      <form class="search" id="search-form">
+        <label class="search-label" for="search-input">Что случилось или что ищете?</label>
+        <div class="search-row">
+          <input id="search-input" type="search" placeholder="Э-мопед не заводится" value="${esc(state.q)}" autocomplete="off" aria-label="Что случилось с техникой или что нужно найти">
+          <button type="submit">Найти</button>
         </div>
-      </div>
+      </form>
 
-      <aside class="day-panel">
-        <div class="day-head"><span>Сводка дня</span><span class="day-live"><i></i>агент</span></div>
-        <p class="day-date">${dayNum}<span>${monthName}</span></p>
-        <dl class="day-list">
-          <div><dt>Проверено карточек</dt><dd>${pad(checked)} / ${pad(total)}</dd></div>
-          <div><dt>Ждут менеджера</dt><dd>${pad(manual)}</dd></div>
-          <div><dt>Следующий прогон</dt><dd>03:00</dd></div>
-          <div><dt>Стоимость прогона</dt><dd>≈ 40 ₽</dd></div>
-        </dl>
-        <a class="day-link" href="#/agent">Открыть пульт агента ${ARROW}</a>
-      </aside>
+      <div class="quick">
+        <span>Часто ищут:</span>
+        <button type="button" data-preset="urgent">Э-мопед срочно</button>
+        <button type="button" data-preset="rental">Подменный велосипед</button>
+        <button type="button" data-preset="today">Можно сегодня</button>
+      </div>
     </section>
+
+    <div class="statusline">
+      <span><i class="dot dot-ok"></i>Агент проверил ${checked} ${plural(checked, 'карточку', 'карточки', 'карточек')} из ${total} сегодня</span>
+      ${manual ? `<span><i class="dot dot-warn"></i>${manual} ${plural(manual, 'карточка ждёт', 'карточки ждут', 'карточек ждут')} менеджера</span>` : ''}
+      <a href="#/agent">Как работает агент</a>
+    </div>
 
     <section class="results">
       <div class="results-head">
-        <h2>Выдача <span class="results-count">${pad(results.length)}</span> / ${pad(total)}</h2>
-        <p class="results-note">Сегодня агент проверил ${checked} ${plural(checked, 'карточку', 'карточки', 'карточек')}. Устаревшие помечены.</p>
+        <h2>Найдено ${results.length} из ${total}</h2>
+        <p>Проверенные карточки отмечены синим, устаревшие — красным.</p>
       </div>
 
       <div class="filters">
@@ -242,31 +277,30 @@ function viewSearch() {
         </div>
       </div>
 
-      <div class="list">
-        ${results.length ? results.map(row).join('') : `
-          <div class="empty">
-            <span class="empty-index">00</span>
-            <div>
+      <div class="results-layout">
+        <div class="list">
+          ${results.length ? results.map(row).join('') : `
+            <div class="empty">
               <h3>По этим условиям ничего не нашлось</h3>
               <p>Сбросьте фильтры или загляните в пульт агента: там видно, какие карточки ещё не проверены.</p>
-            </div>
-          </div>`}
+            </div>`}
+        </div>
+        ${mapPanel(results)}
       </div>
     </section>
 
     <section class="compare">
-      <header class="compare-head">
-        <p class="kicker"><i></i>Гипотеза</p>
+      <div class="compare-copy">
         <h2>Почему не просто карты</h2>
-        <p class="compare-note">${esc(data.comparison.note)}</p>
-      </header>
+        <p>Гипотеза прототипа: курьеру с вставшей техникой нужен фильтр по своей технике и цена до звонка. В картах ни того, ни другого нет — там общая масса точек.</p>
+      </div>
       <table class="compare-table">
         <thead><tr><th>Критерий</th><th>ВелоРядом</th><th>Карты</th></tr></thead>
         <tbody>
           ${data.comparison.rows.map((r) => `
             <tr>
               <td>${esc(r.criterion)}</td>
-              <td class="yes"><span class="yes-mark">${CHECK}</span>${esc(r.ours)}</td>
+              <td class="yes">${esc(r.ours)}</td>
               <td class="no">${esc(r.maps)}</td>
             </tr>
           `).join('')}
@@ -279,43 +313,41 @@ function viewService(id) {
   const s = byId(id);
   if (!s) return viewNotFound('Сервис не найден');
 
-  const f = freshness(s.lastChecked);
-  const verified = s.needsManual
-    ? '<span class="stamp stamp-warn">Требует менеджера</span>'
-    : f.fresh
-      ? `<span class="stamp stamp-ok">${CHECK} Проверено ${f.short}</span>`
-      : `<span class="stamp stamp-warn">Проверено ${f.label} — уточните цены</span>`;
-
   return `
-    <a class="back" href="#/">← К выдаче</a>
+    <a class="back" href="#/">← Все сервисы</a>
     <article class="detail">
       <header class="detail-head">
-        <p class="kicker"><i></i>${esc(s.kindLabel)} · ${esc(s.district)} район</p>
-        <h1>${esc(s.name)}</h1>
-        <div class="detail-meta">
-          ${verified}
-          <span>${s.distanceKm} км</span>
-          <span>${openLabel(s)}</span>
-          <span>${s.rating} / 5 · ${s.reviewsCount} ${plural(s.reviewsCount, 'отзыв', 'отзыва', 'отзывов')}</span>
+        <div>
+          <h1>${esc(s.name)}</h1>
+          <p class="detail-sub">${esc(s.kindLabel)}, ${esc(s.district)} район, ${km(s.distanceKm)} км, ${hoursLabel(s)}</p>
+        </div>
+        <div class="detail-score">
+          <b>${String(s.rating).replace('.', ',')}</b>
+          <span>${s.reviewsCount} ${plural(s.reviewsCount, 'отзыв', 'отзыва', 'отзывов')}</span>
         </div>
       </header>
+
+      <div class="detail-status">
+        ${statusLine(s)}
+        ${tags(s)}
+        <span class="detail-note">${esc(s.statusNote)}</span>
+      </div>
 
       <div class="detail-grid">
         <div class="detail-body">
           <p class="detail-lead">${esc(s.description)}</p>
 
-          <h2 class="section-label"><i></i>Цены</h2>
+          <h2 class="section-title">Цены</h2>
           <ul class="price-list">
             ${s.prices.map((p) => `
               <li>
                 <span class="price-name">${esc(p.name)}${p.note ? `<small>${esc(p.note)}</small>` : ''}</span>
-                <span class="price-dots" aria-hidden="true"></span>
                 <span class="price-amount">${money(p.price)}</span>
               </li>
             `).join('')}
           </ul>
 
-          <h2 class="section-label"><i></i>Отзывы</h2>
+          <h2 class="section-title">Отзывы</h2>
           <ul class="reviews">
             ${s.reviews.map((r) => {
               const initials = r.author.split(/\s+/).map((w) => w.replace(/[«»]/g, '')[0]).slice(0, 2).join('');
@@ -324,22 +356,22 @@ function viewService(id) {
                   <span class="review-mark">${esc(initials)}</span>
                   <div>
                     <p>${esc(r.text)}</p>
-                    <footer><b>${esc(r.author)}</b><span>${r.rating} / 5</span></footer>
+                    <footer><b>${esc(r.author)}</b><span>${r.rating} из 5</span></footer>
                   </div>
                 </li>`;
             }).join('')}
           </ul>
 
-          <p class="fineprint">${esc(s.statusNote)}. Телефон ${esc(s.phone)} — тестовый, звонок никуда не уйдёт.</p>
+          <p class="fineprint">Данные проверены агентом. Телефон ${esc(s.phone)} — тестовый, звонок никуда не уйдёт.</p>
         </div>
 
         <aside class="detail-side">
           <div class="order-card">
-            <p class="order-label">Заявка в сервис</p>
-            <p class="order-title">Перезвонят и назовут точную цену</p>
-            <a class="btn btn-primary btn-block" href="#/lead/${esc(s.id)}">Оставить заявку ${ARROW}</a>
+            <p class="order-price"><span>${s.kind === 'rental' ? 'за день' : 'от'}</span><b>${money(s.priceFrom)}</b></p>
+            <p class="order-text">Сервис перезвонит, подтвердит цену и время. Заявка бесплатная.</p>
+            <a class="btn btn-primary btn-block" href="#/lead/${esc(s.id)}">Оставить заявку</a>
             <a class="order-phone" href="tel:${esc(s.phone.replace(/[^\d+]/g, ''))}">${esc(s.phone)}</a>
-            <p class="order-note">Бесплатно. Номер видит только сервис.</p>
+            <p class="order-note">Номер видит только сервис.</p>
           </div>
 
           <dl class="facts">
@@ -361,14 +393,13 @@ function viewLead(id) {
     <a class="back" href="#/service/${esc(s.id)}">← К сервису</a>
     <section class="form-wrap">
       <header class="form-head">
-        <p class="kicker"><i></i>Заявка · ${esc(s.kindLabel)}</p>
-        <h1>${esc(s.name)}</h1>
-        <p class="form-sub">Оставьте номер — сервис перезвонит и подтвердит цену и время. В прототипе заявка остаётся в браузере.</p>
+        <h1>Заявка в «${esc(s.name)}»</h1>
+        <p>Сервис перезвонит и подтвердит цену и время. В прототипе заявка остаётся в браузере и никуда не уходит.</p>
       </header>
 
       <div class="summary-line">
-        <span>${esc(s.district)} · ${s.distanceKm} км</span>
-        <span>${openLabel(s)}</span>
+        <span>${esc(s.district)} район, ${km(s.distanceKm)} км</span>
+        <span>${hoursLabel(s)}</span>
         <span>${s.kind === 'rental' ? 'день' : 'от'} ${money(s.priceFrom)}</span>
       </div>
 
@@ -379,7 +410,7 @@ function viewLead(id) {
         </div>
         <div class="field">
           <label for="lead-phone">Телефон</label>
-          <input id="lead-phone" name="phone" type="tel" placeholder="+7 (900) 123-45-67" autocomplete="tel" aria-describedby="lead-error">
+          <input id="lead-phone" name="phone" type="tel" placeholder="+7 (900) 123-45-67" autocomplete="tel" inputmode="tel" aria-describedby="lead-error">
           <span class="field-hint">Тестовые данные: номер никуда не отправляется.</span>
         </div>
         <div class="field">
@@ -392,8 +423,8 @@ function viewLead(id) {
           </select>
         </div>
         <div class="form-error" id="lead-error" role="alert"></div>
-        <button class="btn btn-primary btn-block" type="submit">Отправить заявку ${ARROW}</button>
-        <p class="fineprint">Нажимая кнопку, вы соглашаетесь на обработку номера сервисом. Это прототип — согласие никуда не уходит.</p>
+        <button class="btn btn-primary btn-block" type="submit">Отправить заявку</button>
+        <p class="fineprint">Это прототип: согласие на обработку номера никуда не уходит.</p>
       </form>
     </section>`;
 }
@@ -404,34 +435,46 @@ function leadSuccess(leadId) {
   if (!lead) return viewNotFound('Заявка не найдена');
 
   const when = new Date(lead.createdAt);
-  const dt = `${pad(when.getDate())}.${pad(when.getMonth() + 1)} · ${pad(when.getHours())}:${pad(when.getMinutes())}`;
+  const dt = `${pad(when.getDate())}.${pad(when.getMonth() + 1)}, ${pad(when.getHours())}:${pad(when.getMinutes())}`;
 
   return `
-    <section class="receipt">
-      <div class="receipt-head"><span>ВелоРядом / заявка</span><span>${dt}</span></div>
-      <div class="receipt-check" aria-hidden="true">${CHECK}</div>
-      <h1>Заявка создана</h1>
-      <p class="receipt-id">№ ${esc(lead.id)}</p>
+    <section class="track">
+      <header class="track-head">
+        <span class="track-check">${CHECK}</span>
+        <div>
+          <h1>Заявка принята</h1>
+          <p>№ ${esc(lead.id)} от ${dt}</p>
+        </div>
+      </header>
 
-      <dl class="receipt-lines">
-        <div><dt>Сервис</dt><dd>${esc(lead.serviceName)}</dd></div>
-        <div><dt>Когда</dt><dd>${esc(lead.slot)}</dd></div>
-        <div><dt>Телефон</dt><dd>${esc(lead.phone)}</dd></div>
-        <div><dt>Ответ</dt><dd>до 15 минут*</dd></div>
-      </dl>
+      <ol class="steps">
+        <li class="is-done">
+          <span class="step-dot">${CHECK}</span>
+          <div><b>Заявка создана</b><span>${esc(lead.serviceName)}, ${esc(lead.slot)}</span></div>
+        </li>
+        <li class="is-now">
+          <span class="step-dot"></span>
+          <div><b>Сервис получит заявку</b><span>в рабочей версии — в течение 15 минут</span></div>
+        </li>
+        <li>
+          <span class="step-dot"></span>
+          <div><b>Перезвонят и подтвердят цену</b><span>на номер ${esc(lead.phone)}</span></div>
+        </li>
+      </ol>
 
       <div class="promo">
         <b>${esc(lead.promo)}</b>
         <span>−10% на первый ремонт</span>
       </div>
 
-      <p class="fineprint">* В рабочей версии сервис получит заявку и перезвонит. Сейчас это заглушка: данные остались в браузере, наружу не ушли.</p>
+      <p class="fineprint">Сейчас это заглушка: данные остались в браузере. В рабочей версии заявка уйдёт сервису в мессенджер.</p>
 
-      <div class="receipt-actions">
-        <a class="btn btn-primary" href="#/">Вернуться к выдаче</a>
-        <a class="btn btn-ghost" href="#/agent">Заявка в пульте агента</a>
+      <div class="track-actions">
+        <a class="btn btn-primary" href="#/">Вернуться к поиску</a>
+        <a class="btn btn-ghost" href="#/agent">Посмотреть в пульте агента</a>
       </div>
-      <div class="receipt-foot">спасибо · это прототип ДЗ №2</div>
+
+      <p class="track-foot">Спасибо. Это прототип для ДЗ №2.</p>
     </section>`;
 }
 
@@ -444,7 +487,7 @@ function viewAgent() {
     const f = freshness(s.lastChecked);
     return `
       <tr>
-        <td data-label="Сервис"><b>${esc(s.name)}</b><span class="table-sub">${esc(s.district)} · ${s.distanceKm} км</span></td>
+        <td data-label="Сервис"><b>${esc(s.name)}</b><span class="table-sub">${esc(s.district)} район, ${km(s.distanceKm)} км</span></td>
         <td data-label="Свежесть"><span class="${f.fresh ? 'fresh' : 'stale'}">${f.label}</span></td>
         <td data-label="Статус">${esc(s.statusNote)}</td>
       </tr>`;
@@ -453,27 +496,26 @@ function viewAgent() {
   return `
     <div class="page-head">
       <div>
-        <p class="kicker"><i></i>Внутренний экран · заглушка</p>
-        <h1>Пульт агента</h1>
-        <p class="page-lede">Раз в сутки агент обходит сайты сервисов, 2ГИС и Telegram-каналы, сверяет цены и график. Здесь видно, что он нашёл и где нужен человек. Прогон в прототипе имитируется.</p>
+        <h1>Пульт агента <span class="page-tag">имитация</span></h1>
+        <p>Раз в сутки агент обходит сайты сервисов, 2ГИС и Telegram-каналы, сверяет цены и график. Здесь видно, что он нашёл и где нужен человек.</p>
       </div>
       <a class="btn btn-ghost" href="#/">← В каталог</a>
     </div>
 
     <div class="metrics">
-      <div class="metric"><b>${pad(data.services.length)}</b><span>карточек в базе</span></div>
-      <div class="metric"><b>${pad(checked)}</b><span>проверено сегодня</span></div>
-      <div class="metric"><b>${pad(leads.length)}</b><span>${plural(leads.length, 'заявка', 'заявки', 'заявок')} с прототипа</span></div>
+      <div class="metric"><b>${data.services.length}</b><span>карточек в базе</span></div>
+      <div class="metric"><b>${checked}</b><span>проверено сегодня</span></div>
+      <div class="metric"><b>${leads.length}</b><span>${plural(leads.length, 'заявка', 'заявки', 'заявок')} с прототипа</span></div>
     </div>
 
     <div class="agent-bar">
       <button class="btn btn-primary" id="run-agent" ${state.agentRun ? 'disabled' : ''}>${state.agentRun ? 'Агент работает…' : 'Запустить прогон'}</button>
       <button class="btn btn-ghost" id="reset-agent" ${state.agentRun ? 'disabled' : ''}>Сбросить</button>
-      <span class="agent-hint">Следующий прогон — 03:00 · ≈ 40 ₽ на город</span>
-      ${manual ? `<span class="stamp stamp-warn">${manual} ${plural(manual, 'карточка ждёт', 'карточки ждут', 'карточек ждут')} менеджера</span>` : ''}
+      <span class="agent-hint">Следующий прогон в 03:00, около 40 ₽ на город</span>
+      ${manual ? `<span class="status"><i class="dot dot-warn"></i>${manual} ${plural(manual, 'карточка ждёт', 'карточки ждут', 'карточек ждут')} менеджера</span>` : ''}
     </div>
 
-    <div class="log" id="agent-log">${state.agentLog.length ? state.agentLog.join('\n') : 'Лог прогона появится здесь.'}</div>
+    <div class="log" id="agent-log" aria-live="polite">${state.agentLog.length ? state.agentLog.join('\n') : 'Лог прогона появится здесь.'}</div>
 
     <div class="table-wrap">
       <table class="agent-table">
@@ -484,14 +526,14 @@ function viewAgent() {
 
     <section class="leads">
       <div class="leads-head">
-        <h2>Заявки <span class="leads-count">${pad(leads.length)}</span></h2>
-        <p>Это лиды для сервиса — за них он и платит подписку. Пользователь не платит ничего.</p>
+        <h2>Заявки</h2>
+        <p>Это лиды для сервиса — за них он платит подписку. Пользователь не платит ничего.</p>
       </div>
       ${leads.length ? `<ul>${leads.map((l) => `
         <li>
           <span class="lead-id">${esc(l.id)}</span>
-          <span class="lead-main"><b>${esc(l.serviceName)}</b> · ${esc(l.name || 'без имени')}, ${esc(l.phone)}</span>
-          <span class="lead-meta">${esc(l.slot)} · промокод ${esc(l.promo)}</span>
+          <span class="lead-main"><b>${esc(l.serviceName)}</b>, ${esc(l.name || 'без имени')}, ${esc(l.phone)}</span>
+          <span class="lead-meta">${esc(l.slot)}, промокод ${esc(l.promo)}</span>
         </li>`).join('')}</ul>`
       : '<p class="leads-empty">Пока нет. Оформите заявку из каталога — она появится здесь.</p>'}
     </section>`;
@@ -500,12 +542,9 @@ function viewAgent() {
 function viewNotFound(msg) {
   return `
     <section class="empty empty-page">
-      <span class="empty-index">404</span>
-      <div>
-        <h3>${esc(msg)}</h3>
-        <p>Проверьте ссылку или вернитесь в каталог.</p>
-        <p style="margin-top:16px"><a class="btn btn-primary" href="#/">В каталог</a></p>
-      </div>
+      <h3>${esc(msg)}</h3>
+      <p>Проверьте ссылку или вернитесь в каталог.</p>
+      <p class="empty-action"><a class="btn btn-primary" href="#/">В каталог</a></p>
     </section>`;
 }
 
@@ -587,7 +626,7 @@ function runAgent() {
         }
       });
       state.agentRun = false;
-      state.agentLog.push('Карточки обновлены. Вернитесь в каталог — бейджи «проверено» уже там.');
+      state.agentLog.push('Карточки обновлены. Вернитесь в каталог — статусы уже там.');
       saveAgentResult();
       render();
       return;
@@ -639,6 +678,28 @@ function bindSearch() {
     state.district = e.target.value;
     persistFilters();
     render();
+  });
+
+  document.querySelectorAll('.row[data-id]').forEach((rowEl) => {
+    const pin = document.querySelector(`.pin[data-id="${rowEl.dataset.id}"]`);
+    if (!pin) return;
+    const on = () => pin.classList.add('is-hot');
+    const off = () => pin.classList.remove('is-hot');
+    rowEl.addEventListener('mouseenter', on);
+    rowEl.addEventListener('mouseleave', off);
+    rowEl.addEventListener('focus', on);
+    rowEl.addEventListener('blur', off);
+  });
+
+  document.querySelectorAll('.pin[data-id]').forEach((pinEl) => {
+    const rowEl = document.querySelector(`.row[data-id="${pinEl.dataset.id}"]`);
+    if (!rowEl) return;
+    const on = () => rowEl.classList.add('is-hot');
+    const off = () => rowEl.classList.remove('is-hot');
+    pinEl.addEventListener('mouseenter', on);
+    pinEl.addEventListener('mouseleave', off);
+    pinEl.addEventListener('focus', on);
+    pinEl.addEventListener('blur', off);
   });
 }
 
@@ -742,13 +803,10 @@ async function init() {
   } catch (err) {
     app.innerHTML = `
       <section class="empty empty-page">
-        <span class="empty-index">!</span>
-        <div>
-          <h3>Не удалось загрузить данные</h3>
-          <p>Откройте прототип через локальный сервер:</p>
-          <pre class="code">python -m http.server 8080 -d prototype</pre>
-          <p>и перейдите на <b>http://localhost:8080</b>. Ошибка: ${esc(err.message)}</p>
-        </div>
+        <h3>Не удалось загрузить данные</h3>
+        <p>Откройте прототип через локальный сервер:</p>
+        <pre class="code">python -m http.server 8080 -d prototype</pre>
+        <p>и перейдите на <b>http://localhost:8080</b>. Ошибка: ${esc(err.message)}</p>
       </section>`;
     return;
   }
@@ -756,10 +814,6 @@ async function init() {
   savedFilters();
   initialServices = structuredClone(data.services);
   restoreAgentResult();
-  const MONTHS_SHORT = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
-  const demo = data.product.demoDate.split('-').map(Number);
-  const tickerDate = document.querySelector('.ticker-date');
-  if (tickerDate) tickerDate.textContent = `${demo[2]} ${MONTHS_SHORT[demo[1] - 1]} ${demo[0]}`;
   window.addEventListener('hashchange', render);
   render();
 }

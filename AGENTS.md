@@ -14,6 +14,8 @@
 ## Стек и запуск
 
 - Статический сайт: HTML + CSS + ванильный JS, hash-роутер. Без npm и сборки.
+- Шрифт Onest лежит локально в `prototype/fonts/` (woff2), без CDN.
+- Дизайн-решения и источники — `docs/design.md`; отступать от правил (без ALL-CAPS-лейблов и декоративной моноширинности) без причины нельзя.
 - `python -m http.server 8080 -d prototype` → http://localhost:8080
 - Проверка: `python tools/check.py` (fail-closed, exit 1 при ошибке).
 - Данные: `prototype/data.json`; новая карточка — объект в `services` со всеми
@@ -37,7 +39,7 @@
 
 ```
 prototype/   index.html, styles.css, app.js, data.json
-docs/        case.md, requirements.md, plan.md, video-script.md
+docs/        case.md, requirements.md, plan.md, video-script.md, design.md
 tools/       check.py
 ```
 

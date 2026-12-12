@@ -3,23 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f2f3f0">
   <title>ВелоРядом — ремонт и прокат рядом</title>
   <meta name="description" content="Прототип агрегатора сервисов и проката велосипедов, э-вело и курьерской техники.">
+  <link rel="preload" href="fonts/onest-cyr.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%2315140f'/%3E%3Crect x='44' y='14' width='8' height='8' fill='%23ca3d12'/%3E%3Ctext x='10' y='48' font-family='Arial' font-size='34' font-weight='700' fill='%23f3f0e8'%3E%D0%92%3C/text%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23101418'/%3E%3Ccircle cx='44' cy='20' r='7' fill='%23c6f24e'/%3E%3Ctext x='9' y='47' font-family='Arial' font-size='32' font-weight='700' fill='%23ffffff'%3E%D0%92%3C/text%3E%3C/svg%3E">
 </head>
 <body>
-  <div class="ticker">
-    <span class="ticker-item">Прототип · данные тестовые</span>
-    <span class="ticker-item ticker-mid">ДЗ №2 · «Быстрое создание MVP на основе AI»</span>
-    <span class="ticker-item ticker-date">12 дек 2026</span>
-  </div>
+  <a class="skip" href="#app">Перейти к содержимому</a>
 
-  <header class="masthead">
-    <a class="wordmark" href="#/">ВелоРядом<i class="wordmark-mark" aria-hidden="true"></i></a>
-    <nav class="masthead-nav">
-      <a href="#/agent">Пульт агента <span aria-hidden="true">↗</span></a>
-    </nav>
+  <header class="site-head">
+    <a class="wordmark" href="#/">ВелоРядом<i class="wordmark-dot" aria-hidden="true"></i></a>
+    <div class="head-right">
+      <span class="proto-tag">прототип</span>
+      <nav class="head-nav">
+        <a href="#/agent">Пульт агента</a>
+      </nav>
+    </div>
   </header>
 
   <main id="app" class="app"></main>

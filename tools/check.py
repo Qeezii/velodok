@@ -101,6 +101,13 @@ def main() -> int:
             fail(f"{where}: kind должен быть service или rental")
         if not s.get("tags"):
             fail(f"{where}: пустые tags")
+        m = s.get("map")
+        if not isinstance(m, dict) or "x" not in m or "y" not in m:
+            fail(f"{where}: нет map.x / map.y")
+        else:
+            for axis in ("x", "y"):
+                if not isinstance(m[axis], (int, float)) or not 0 <= m[axis] <= 100:
+                    fail(f"{where}: map.{axis} вне 0..100")
         if len(s.get("prices") or []) < 2:
             fail(f"{where}: нужно минимум 2 позиции цен")
         if len(s.get("reviews") or []) < 1:
@@ -115,7 +122,7 @@ def main() -> int:
         if not (PROTO / name).exists():
             fail(f"prototype/{name} не найден")
 
-    for font in ("golos-cyr.woff2", "golos-lat.woff2", "unbounded-cyr.woff2", "unbounded-lat.woff2"):
+    for font in ("onest-cyr.woff2", "onest-lat.woff2"):
         if not (PROTO / "fonts" / font).exists():
             fail(f"prototype/fonts/{font} не найден")
 
