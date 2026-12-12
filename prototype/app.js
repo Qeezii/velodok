@@ -3,8 +3,10 @@
 
 const DATA_URL = 'data.json';
 const LEADS_KEY = 'velo_leads_v1';
+const AGENT_KEY = 'velo_agent_result_v1';
 
 let data = null;
+let initialServices = null;
 const state = {
   q: '',
   chips: new Set(),
@@ -25,6 +27,17 @@ const esc = (s) => String(s ?? '')
 
 const daysBetween = (iso, todayIso) =>
   Math.round((new Date(todayIso + 'T00:00:00') - new Date(iso + 'T00:00:00')) / 86400000);
+
+const plural = (n, one, few, many) => {
+  const m10 = n % 10;
+  const m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return one;
+  if (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20)) return few;
+  return many;
+};
+
+const openLabel = (s) =>
+  s.openUntil === 'круглосуточно' ? 'круглосуточно' : `до ${s.openUntil}`;
 
 const freshness = (iso) => {
   const d = daysBetween(iso, data.product.demoDate);
@@ -122,12 +135,13 @@ function card(s) {
       <div class="card-head">
         <div>
           <h3>${esc(s.name)}</h3>
-          <div class="card-meta">${esc(s.kindLabel)} · ${esc(s.district)} · ${s.distanceKm} км · до ${esc(s.openUntil)}</div>
+          <div class="card-meta">${esc(s.kindLabel)} · ${esc(s.district)} · ${s.distanceKm} км · ${openLabel(s)}</div>
         </div>
         <div class="rating">${s.rating} <span>(${s.reviewsCount})</span></div>
       </div>
       <div class="badges">
         ${verifiedBadge(s)}
+        ${s.needsManual ? '<span class="badge warn">Требует менеджера</span>' : ''}
         ${s.urgent ? '<span class="badge urgent">Срочно</span>' : ''}
         ${s.kind === 'rental' ? '<span class="badge rental">Прокат</span>' : ''}
         ${s.special.slice(0, 2).map((x) => `<span class="badge">${esc(x)}</span>`).join('')}
@@ -144,7 +158,7 @@ function card(s) {
 function viewSearch() {
   const results = data.services.filter(matches);
   const chips = CHIPS.map((c) => `
-    <button class="chip ${state.chips.has(c.key) ? 'active' : ''}" data-chip="${c.key}">${c.label}</button>
+    <button class="chip ${state.chips.has(c.key) ? 'active' : ''}" data-chip="${c.key}" aria-pressed="${state.chips.has(c.key)}">${c.label}</button>
   `).join('');
 
   const districtOptions = ['all', ...data.districts].map((d) => `
@@ -158,7 +172,7 @@ function viewSearch() {
       <h1>Ремонт или прокат — рядом и сегодня</h1>
       <p>Найдите сервис, который берёт вашу технику: велосипед, э-вело, э-мопед или курьерский скутер. Цены и график проверены агентом.</p>
       <form class="search-form" id="search-form">
-        <input id="search-input" type="search" placeholder="Например: э-мопед не заводится" value="${esc(state.q)}" autocomplete="off">
+        <input id="search-input" type="search" placeholder="Например: э-мопед не заводится" value="${esc(state.q)}" autocomplete="off" aria-label="Что случилось с техникой или что нужно найти">
         <button type="submit">Найти</button>
       </form>
       <div class="quick">
@@ -170,10 +184,11 @@ function viewSearch() {
 
     <div class="filters">
       ${chips}
+      <label class="sr-only" for="district">Район</label>
       <select id="district">${districtOptions}</select>
     </div>
 
-    <p class="result-count">Найдено ${results.length} из ${data.services.length}. Агент проверил ${updatedToday} карточек сегодня — <a href="#/agent" style="color:var(--accent-ink)">пульт агента</a>.</p>
+    <p class="result-count">Найдено ${results.length} из ${data.services.length}. Агент проверил ${updatedToday} ${plural(updatedToday, 'карточку', 'карточки', 'карточек')} сегодня — <a href="#/agent" style="color:var(--accent-ink)">пульт агента</a>.</p>
 
     <div class="cards">
       ${results.length ? results.map(card).join('') : `
@@ -213,15 +228,16 @@ function viewService(id) {
       <div class="card-head">
         <div>
           <h1>${esc(s.name)}</h1>
-          <div class="card-meta">${esc(s.kindLabel)} · ${esc(s.district)}, ${esc(s.address)} · ${s.distanceKm} км</div>
+          <div class="card-meta">${esc(s.kindLabel)} · ${esc(s.district)}, ${esc(s.address)} · ${s.distanceKm} км · ${openLabel(s)}</div>
         </div>
         <div class="rating">${s.rating} <span>(${s.reviewsCount} отзывов)</span></div>
       </div>
 
       <div class="badges">
         ${verified}
+        ${s.needsManual ? '<span class="badge warn">Требует менеджера</span>' : ''}
         ${s.urgent ? '<span class="badge urgent">Срочно</span>' : ''}
-        <span class="badge">Работает до ${esc(s.openUntil)}</span>
+        ${s.openUntil === 'круглосуточно' ? '<span class="badge">Круглосуточно</span>' : `<span class="badge">Работает до ${esc(s.openUntil)}</span>`}
         ${s.tags.slice(0, 3).map((t) => `<span class="badge">${esc(t)}</span>`).join('')}
       </div>
 
@@ -279,7 +295,7 @@ function viewLead(id) {
     <a class="back" href="#/service/${esc(s.id)}">← К сервису</a>
     <section class="panel">
       <h1>Заявка в «${esc(s.name)}»</h1>
-      <p class="sub">Сервис перезвонит, подтвердит цену и время. Заявка бесплатная.</p>
+      <p class="sub">В рабочей версии сервис перезвонит и подтвердит цену. Заявка бесплатная, номер не уходит наружу — это прототип.</p>
 
       <div class="summary">
         <b>${esc(s.name)}</b>
@@ -289,11 +305,11 @@ function viewLead(id) {
       <form id="lead-form" novalidate>
         <div class="field">
           <label for="lead-name">Как вас зовут</label>
-          <input id="lead-name" name="name" placeholder="Игорь" autocomplete="name">
+          <input id="lead-name" name="name" placeholder="Игорь" autocomplete="name" aria-describedby="lead-error">
         </div>
         <div class="field">
           <label for="lead-phone">Телефон</label>
-          <input id="lead-phone" name="phone" type="tel" placeholder="+7 (900) 123-45-67" autocomplete="tel">
+          <input id="lead-phone" name="phone" type="tel" placeholder="+7 (900) 123-45-67" autocomplete="tel" aria-describedby="lead-error">
           <div class="hint">Тестовые данные: номер никуда не отправляется.</div>
         </div>
         <div class="field">
@@ -305,7 +321,7 @@ function viewLead(id) {
             <option>Завтра утром</option>
           </select>
         </div>
-        <div class="form-error" id="lead-error"></div>
+        <div class="form-error" id="lead-error" role="alert"></div>
         <button class="btn btn-primary" type="submit" style="width:100%">Отправить заявку</button>
       </form>
     </section>`;
@@ -319,11 +335,12 @@ function leadSuccess(leadId) {
   return `
     <section class="panel success">
       <div class="check">✓</div>
-      <h1>Заявка ${esc(lead.id)} отправлена</h1>
-      <p>«${esc(lead.serviceName)}» получил заявку и перезвонит на ${esc(lead.phone)} — ${esc(lead.slot)}.</p>
+      <h1>Заявка ${esc(lead.id)} создана</h1>
+      <p>«${esc(lead.serviceName)}» — ${esc(lead.slot)}. Номер для связи: ${esc(lead.phone)}.</p>
+      <p>В рабочей версии сервис получит заявку и перезвонит в течение 15 минут. Сейчас это заглушка: заявка сохранена только в браузере и никуда не уходит.</p>
       <p>Промокод на первый ремонт:</p>
       <div class="promo">${esc(lead.promo)}</div>
-      <p class="muted" style="font-size:13px">Прототип: заявка сохранена только в браузере, сервису ничего не уходит. В рабочей версии — SMS и звонок менеджера.</p>
+      <p class="muted" style="font-size:13px">В рабочей версии заявка уйдёт сервису в мессенджер и менеджеру платформы.</p>
       <div class="cta-row" style="justify-content:center">
         <a class="btn btn-primary" href="#/">Вернуться к поиску</a>
         <a class="btn btn-ghost" href="#/agent">Посмотреть заявку в пульте агента</a>
@@ -340,9 +357,9 @@ function viewAgent() {
     const f = freshness(s.lastChecked);
     return `
       <tr>
-        <td><b>${esc(s.name)}</b><br><span class="muted">${esc(s.district)} · ${s.distanceKm} км</span></td>
-        <td><span class="${f.fresh ? 'fresh' : 'stale'}">${f.label}</span></td>
-        <td>${esc(s.statusNote)}</td>
+        <td data-label="Сервис"><b>${esc(s.name)}</b><br><span class="muted">${esc(s.district)} · ${s.distanceKm} км</span></td>
+        <td data-label="Свежесть"><span class="${f.fresh ? 'fresh' : 'stale'}">${f.label}</span></td>
+        <td data-label="Статус">${esc(s.statusNote)}</td>
       </tr>`;
   }).join('');
 
@@ -358,13 +375,14 @@ function viewAgent() {
     <div class="metrics">
       <div class="metric"><b>${data.services.length}</b><span>карточек в базе</span></div>
       <div class="metric"><b>${checked}</b><span>проверено сегодня</span></div>
-      <div class="metric"><b>${leads.length}</b><span>заявок с прототипа</span></div>
+      <div class="metric"><b>${leads.length}</b><span>${plural(leads.length, 'заявка', 'заявки', 'заявок')} с прототипа</span></div>
     </div>
 
     <div class="agent-actions">
       <button class="btn btn-primary" id="run-agent" ${state.agentRun ? 'disabled' : ''}>${state.agentRun ? 'Агент работает…' : 'Запустить прогон'}</button>
+      <button class="btn btn-ghost" id="reset-agent" ${state.agentRun ? 'disabled' : ''}>Сбросить прогон</button>
       <span class="muted" style="font-size:13px">Следующий плановый прогон — 03:00. Ориентир стоимости: 40 ₽ на город.</span>
-      ${manual ? `<span class="badge warn">${manual} карточка ждёт менеджера</span>` : ''}
+      ${manual ? `<span class="badge warn">${manual} ${plural(manual, 'карточка ждёт', 'карточки ждут', 'карточек ждут')} менеджера</span>` : ''}
     </div>
 
     <div class="log" id="agent-log">${state.agentLog.length ? state.agentLog.join('\n') : 'Лог прогона появится здесь.'}</div>
@@ -378,6 +396,7 @@ function viewAgent() {
 
     <section class="leads">
       <h2>Заявки с прототипа <span class="muted" style="font-weight:400;font-size:13px">(это и есть лиды для сервиса)</span></h2>
+      <p class="muted" style="font-size:13px;margin:0 0 10px">Сервис платит подписку за размещение и лиды, пользователь — ничего. Здесь видно, за что именно платит сервис.</p>
       ${leads.length ? `<ul>${leads.map((l) => `
         <li>
           <b>${esc(l.id)}</b> · ${esc(l.serviceName)} — ${esc(l.name || 'без имени')}, ${esc(l.phone)}
@@ -398,18 +417,59 @@ function viewNotFound(msg) {
 
 /* ---------- actions ---------- */
 
+function saveAgentResult() {
+  try {
+    sessionStorage.setItem(AGENT_KEY, JSON.stringify({
+      log: state.agentLog,
+      services: data.services.map((s) => ({
+        id: s.id,
+        lastChecked: s.lastChecked,
+        statusNote: s.statusNote,
+        needsManual: !!s.needsManual,
+      })),
+    }));
+  } catch { /* ignore */ }
+}
+
+function restoreAgentResult() {
+  try {
+    const raw = sessionStorage.getItem(AGENT_KEY);
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    for (const item of saved.services || []) {
+      const s = byId(item.id);
+      if (!s) continue;
+      s.lastChecked = item.lastChecked;
+      s.statusNote = item.statusNote;
+      s.needsManual = !!item.needsManual;
+    }
+    if (Array.isArray(saved.log)) state.agentLog = saved.log;
+  } catch { /* ignore */ }
+}
+
+function resetAgent() {
+  if (!initialServices) return;
+  data.services = structuredClone(initialServices);
+  state.agentLog = [];
+  try { sessionStorage.removeItem(AGENT_KEY); } catch { /* ignore */ }
+  render();
+}
+
 function runAgent() {
   if (state.agentRun) return;
   state.agentRun = true;
   state.agentLog = [];
   render();
 
+  const now = new Date();
+  const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
   const steps = [
-    ['03:00 Запуск агента: 5 карточек, 4 источника', ''],
+    [`${time} Запуск агента: 5 карточек, 4 источника`, ''],
     ['Поиск: сайты сервисов, 2ГИС, Telegram-каналы…', ''],
     ['МопедДок — цены совпали, график обновлён', 'ok'],
     ['ЭлектроСервис Юг — цены совпали', 'ok'],
-    ['ВелоМастер — очередь изменилась: 2 дня, обновлено', 'ok'],
+    ['ВелоМастер — очередь подтверждена: 2 дня, цены сверены', 'ok'],
     ['ВелоШеринг — тарифы и наличие совпали', 'ok'],
     ['КурьерСервис 24 — цены не найдены, карточка помечена «требует менеджера»', 'warn'],
     ['Готово: обновлено 4 из 5, 1 на ручную проверку. Оценка прогона: 40 ₽', 'ok'],
@@ -434,6 +494,7 @@ function runAgent() {
       });
       state.agentRun = false;
       state.agentLog.push('Карточки обновлены. Вернитесь в каталог — бейджи «проверено сегодня» уже там.');
+      saveAgentResult();
       render();
       return;
     }
@@ -492,19 +553,40 @@ function bindLead(id) {
   const form = document.getElementById('lead-form');
   form?.addEventListener('submit', (e) => {
     e.preventDefault();
-    const name = form.querySelector('#lead-name').value.trim();
-    const phone = form.querySelector('#lead-phone').value.trim();
+    const nameInput = form.querySelector('#lead-name');
+    const phoneInput = form.querySelector('#lead-phone');
+    const name = nameInput.value.trim();
+    const phone = phoneInput.value.trim();
     const slot = form.querySelector('#lead-time').value;
     const errEl = document.getElementById('lead-error');
     const digits = phone.replace(/\D/g, '');
+
+    nameInput.classList.remove('invalid');
+    phoneInput.classList.remove('invalid');
+    nameInput.removeAttribute('aria-invalid');
+    phoneInput.removeAttribute('aria-invalid');
+
     let err = '';
-    if (name.length < 2) err = 'Укажите имя.';
-    else if (digits.length < 10) err = 'Проверьте телефон: нужно не меньше 10 цифр.';
+    let badInput = null;
+    if (name.length < 2) {
+      err = 'Укажите имя.';
+      badInput = nameInput;
+    } else if (digits.length < 10) {
+      err = 'Проверьте телефон: нужно не меньше 10 цифр.';
+      badInput = phoneInput;
+    }
+
     if (err) {
       errEl.textContent = err;
       errEl.classList.add('show');
+      badInput.classList.add('invalid');
+      badInput.setAttribute('aria-invalid', 'true');
+      badInput.focus();
       return;
     }
+
+    errEl.textContent = '';
+    errEl.classList.remove('show');
     const s = byId(id);
     const lead = {
       id: 'VR-' + Date.now().toString().slice(-6),
@@ -523,6 +605,7 @@ function bindLead(id) {
 
 function bindAgent() {
   document.getElementById('run-agent')?.addEventListener('click', runAgent);
+  document.getElementById('reset-agent')?.addEventListener('click', resetAgent);
 }
 
 /* ---------- router ---------- */
@@ -574,6 +657,8 @@ async function init() {
   }
 
   savedFilters();
+  initialServices = structuredClone(data.services);
+  restoreAgentResult();
   window.addEventListener('hashchange', render);
   render();
 }
