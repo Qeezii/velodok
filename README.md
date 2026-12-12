@@ -39,7 +39,7 @@ python tools/check.py
 | `docs/case.md` | проблема, ЦА, сценарий, гипотеза и что проверяем |
 | `docs/requirements.md` | объём прототипа, функциональные требования, приёмка |
 | `docs/plan.md` | план работ, что заглушка, что оставили на потом |
-| `docs/video-script.md` | раскадровка видео 3–5 минут для сдачи ДЗ №2 |
+| `docs/video-script.md` | раскадровка видео, команда записи, чек-лист сдачи |
 | `docs/fin-model.md` | тарифы, себестоимость карточки, точка безубыточности, сценарий |
 | `docs/market-kazan.md` | TAM/SAM/SOM по Казани: точки из 2ГИС, оборот, наша выручка |
 | `docs/architecture.md` | рабочая архитектура: компоненты, ПДн и 152-ФЗ, API, стоимость |
@@ -50,6 +50,18 @@ python tools/check.py
 | `docs/review-opus.md` | независимый ревью Claude Opus 5.5 и разбор замечаний |
 | `docs/design.md` | арт-дирекшн, источники практик и что изменено в дизайне v3 |
 | `tools/check.py` | fail-closed проверка данных и ссылок |
+| `tools/record_video.py` | запись скринкаста: Playwright + Piper + ffmpeg с субтитрами |
+
+## Видео для сдачи
+
+```powershell
+python -m http.server 8080 -d prototype   # отдельное окно
+python tools\record_video.py
+```
+
+Результат — `build/video/velodok-dz2.mp4` (3:20, 1600×900, голос + субтитры).
+Нужны `playwright`, `piper-tts`, голос `ru_RU-dmitri-medium.onnx` и `ffmpeg`
+в PATH; подробности и пути — в `docs/video-script.md`.
 
 ## Правила
 
