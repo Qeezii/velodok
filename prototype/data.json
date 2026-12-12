@@ -18,7 +18,7 @@
       "kind": "service",
       "kindLabel": "Сервис",
       "district": "Советский",
-      "address": "ул. Строителей, 14",
+      "address": "ул. Родины, 14",
       "distanceKm": 1.2,
       "rating": 4.8,
       "reviewsCount": 37,
@@ -495,8 +495,8 @@
       },
       {
         "criterion": "Цена ремонта до звонка",
-        "ours": "опубликована",
-        "maps": "нет"
+        "ours": "есть в карточке",
+        "maps": "не у всех"
       },
       {
         "criterion": "Свежесть карточки",

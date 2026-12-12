@@ -59,7 +59,7 @@ python -m http.server 8080 -d prototype   # отдельное окно
 python tools\record_video.py
 ```
 
-Результат — `build/video/velodok-dz2.mp4` (4:02, 1600×900, голос + субтитры).
+Результат — `build/video/velodok-dz2.mp4` (4:04, 1600×900, голос + субтитры).
 Нужны `playwright`, `ffmpeg` с libass и ключ `POLZA_API_KEY` для облачной
 озвучки (Gemini Charon, ~6 ₽ за видео); без ключа — `TTS_ENGINE=piper` на
 локальном голосе. Подробности — в `docs/video-script.md`.
