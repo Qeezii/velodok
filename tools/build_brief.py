@@ -20,7 +20,7 @@ CSS = """
 * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 body {
   font: 400 9.4pt/1.45 Onest, "Segoe UI", sans-serif;
-  color: #101418; background: #f2f3f0; margin: 0;
+  color: #101418; background: #ffffff; margin: 0;
 }
 h1, h2, h3, h4 { font-weight: 800; letter-spacing: -0.02em; color: #101418; }
 h1 { font-size: 34pt; line-height: 1.02; margin: 0 0 6pt; }
