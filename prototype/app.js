@@ -132,10 +132,8 @@ function statusLine(s) {
     return '<span class="status"><i class="dot dot-warn"></i>Нужен менеджер</span>';
   }
   const f = freshness(s.lastChecked);
-  const text = f.fresh
-    ? `Проверено ${f.label}`
-    : `Проверено ${f.label}`;
-  return `<span class="status"><i class="dot ${f.fresh ? 'dot-ok' : 'dot-warn'}"></i>${text}</span>`;
+  const text = `Цена сверена ${f.label}`;
+  return `<span class="status" title="Цена и график сверены с сайта сервиса; остальные факты — с датами в карточке"><i class="dot ${f.fresh ? 'dot-ok' : 'dot-warn'}"></i>${text}</span>`;
 }
 
 function tags(s) {
@@ -160,7 +158,7 @@ function checksBlock(s) {
   return `
     <h2 class="section-title">Что проверено</h2>
     <ul class="checks">${items}</ul>
-    <p class="checks-foot">Проверка входит в тариф сервиса. Платное размещение помечается «Партнёр» и не влияет ни на проверку фактов, ни на порядок выдачи: он всегда по расстоянию. Если показанная цена или ответ «берут вашу модель» не подтвердились — заявка сервису не засчитывается.</p>`;
+    <p class="checks-foot">Проверка входит в тариф сервиса. Платное размещение помечается «Партнёр» и не влияет ни на проверку фактов, ни на порядок выдачи: он всегда по расстоянию. Если показанная цена или ответ «берут вашу модель» не подтвердились — с карточки снимается метка проверки, а при трёх расхождениях за 90 дней сервис получает месяц подписки бесплатно.</p>`;
 }
 
 function row(s) {
@@ -271,7 +269,7 @@ function viewSearch() {
     </section>
 
     <div class="statusline">
-      <span><i class="dot dot-ok"></i>Агент проверил ${checked} ${plural(checked, 'карточку', 'карточки', 'карточек')} из ${total} сегодня</span>
+      <span><i class="dot dot-ok"></i>Агент сверил цену и график у ${checked} ${plural(checked, 'карточки', 'карточек', 'карточек')} из ${total} сегодня</span>
       ${manual ? `<span><i class="dot dot-warn"></i>${manual} ${plural(manual, 'карточка ждёт', 'карточки ждут', 'карточек ждут')} менеджера</span>` : ''}
       <a href="#/agent">Как работает агент</a>
     </div>
@@ -279,7 +277,7 @@ function viewSearch() {
     <section class="results">
       <div class="results-head">
         <h2>Найдено ${results.length} из ${total}</h2>
-        <p>Проверенные карточки отмечены синим, устаревшие — красным.</p>
+        <p>Синим — со свежей ценой, красным — устаревшие.</p>
       </div>
 
       <div class="filters">
@@ -524,11 +522,11 @@ function viewAgent() {
       <div><b>Раз в 30 дней, звонком</b><span>берут ли вашу модель, подмена, очередь</span></div>
       <div><b>Платное место</b><span>помечено «Партнёр», не влияет на проверку и порядок выдачи</span></div>
     </div>
-    <p class="plan-foot">Гарантия сверки: если показанная цена или ответ «берут вашу модель» не подтвердились — заявка сервису не засчитывается.</p>
+    <p class="plan-foot">Гарантия сверки: не подтвердился факт — снимаем метку проверки; три расхождения за 90 дней — месяц подписки бесплатно.</p>
 
     <div class="metrics">
       <div class="metric"><b>${data.services.length}</b><span>карточек в базе</span></div>
-      <div class="metric"><b>${checked}</b><span>проверено сегодня</span></div>
+      <div class="metric"><b>${checked}</b><span>с ценой на сегодня</span></div>
       <div class="metric"><b>${leads.length}</b><span>${plural(leads.length, 'заявка', 'заявки', 'заявок')} с прототипа</span></div>
     </div>
 
