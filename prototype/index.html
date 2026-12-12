@@ -3,25 +3,36 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ВелоРядом — прототип</title>
+  <title>ВелоРядом — ремонт и прокат рядом</title>
+  <meta name="description" content="Прототип агрегатора сервисов и проката велосипедов, э-вело и курьерской техники.">
   <link rel="stylesheet" href="styles.css">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Ctext x='32' y='44' font-family='Arial' font-size='34' font-weight='700' fill='%2315803d' text-anchor='middle'%3E%D0%92%3C/text%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%2315140f'/%3E%3Crect x='44' y='14' width='8' height='8' fill='%23ca3d12'/%3E%3Ctext x='10' y='48' font-family='Arial' font-size='34' font-weight='700' fill='%23f3f0e8'%3E%D0%92%3C/text%3E%3C/svg%3E">
 </head>
 <body>
-  <div class="proto-banner">Прототип · тестовые данные · ДЗ №2</div>
+  <div class="ticker">
+    <span class="ticker-item">Прототип · данные тестовые</span>
+    <span class="ticker-item ticker-mid">ДЗ №2 · «Быстрое создание MVP на основе AI»</span>
+    <span class="ticker-item ticker-date">12 дек 2026</span>
+  </div>
 
-  <header class="top">
-    <a class="logo" href="#/">ВелоРядом<span class="logo-dot">.</span></a>
-    <nav class="top-nav">
-      <a href="#/agent" class="agent-link">Пульт агента</a>
+  <header class="masthead">
+    <a class="wordmark" href="#/">ВелоРядом<i class="wordmark-mark" aria-hidden="true"></i></a>
+    <nav class="masthead-nav">
+      <a href="#/agent">Пульт агента <span aria-hidden="true">↗</span></a>
     </nav>
   </header>
 
   <main id="app" class="app"></main>
 
   <footer class="foot">
-    <p>ВелоРядом — агрегатор сервисов и проката велосипедов, э-вело и курьерской техники.</p>
-    <p class="muted">Прототип для ДЗ №2. Сервисы, цены, отзывы и телефоны — тестовые.</p>
+    <div class="foot-brand">
+      <b>ВелоРядом</b>
+      <p>Ремонт, прокат и подмена для велосипедов, э-вело и курьерской техники.</p>
+    </div>
+    <div class="foot-meta">
+      <p>Прототип для ДЗ №2. Сервисы, цены и отзывы вымышлены.</p>
+      <p>Пользователь не платит — сервисы платят за размещение и заявки.</p>
+    </div>
   </footer>
 
   <script src="app.js"></script>

@@ -1,4 +1,4 @@
-/* ВелоРядом — прототип ДЗ №2. Данные тестовые, ИИ-агент — заглушка. */
+/* ВелоРядом — прототип ДЗ №2. Данные тестовые, агент — заглушка. */
 'use strict';
 
 const DATA_URL = 'data.json';
@@ -7,6 +7,7 @@ const AGENT_KEY = 'velo_agent_result_v1';
 
 let data = null;
 let initialServices = null;
+
 const state = {
   q: '',
   chips: new Set(),
@@ -25,9 +26,6 @@ const esc = (s) => String(s ?? '')
   .replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;');
 
-const daysBetween = (iso, todayIso) =>
-  Math.round((new Date(todayIso + 'T00:00:00') - new Date(iso + 'T00:00:00')) / 86400000);
-
 const plural = (n, one, few, many) => {
   const m10 = n % 10;
   const m100 = n % 100;
@@ -36,15 +34,21 @@ const plural = (n, one, few, many) => {
   return many;
 };
 
-const openLabel = (s) =>
-  s.openUntil === 'круглосуточно' ? 'круглосуточно' : `до ${s.openUntil}`;
+const pad = (n) => String(n).padStart(2, '0');
+
+const daysBetween = (iso, todayIso) =>
+  Math.round((new Date(todayIso + 'T00:00:00') - new Date(iso + 'T00:00:00')) / 86400000);
 
 const freshness = (iso) => {
   const d = daysBetween(iso, data.product.demoDate);
-  if (d <= 0) return { label: 'сегодня', fresh: true, days: 0 };
-  if (d === 1) return { label: 'вчера', fresh: true, days: 1 };
-  return { label: `${d} дн. назад`, fresh: false, days: d };
+  const short = `${iso.slice(8, 10)}.${iso.slice(5, 7)}`;
+  if (d <= 0) return { label: 'сегодня', fresh: true, days: 0, short };
+  if (d === 1) return { label: 'вчера', fresh: true, days: 1, short };
+  return { label: `${d} дн. назад`, fresh: false, days: d, short };
 };
+
+const openLabel = (s) =>
+  s.openUntil === 'круглосуточно' ? 'круглосуточно' : `до ${s.openUntil}`;
 
 const byId = (id) => data.services.find((s) => s.id === id);
 
@@ -92,8 +96,8 @@ const CHIPS = [
   { key: 'scooter', label: 'Скутеры' },
   { key: 'evelo', label: 'Э-вело' },
   { key: 'urgent', label: 'Срочно' },
-  { key: 'today', label: 'Можно сегодня' },
-  { key: 'rental', label: 'Прокат / подмена' },
+  { key: 'today', label: 'Сегодня' },
+  { key: 'rental', label: 'Прокат' },
 ];
 
 const CHIP_MATCH = {
@@ -121,35 +125,49 @@ function matches(s) {
 
 /* ---------- shared markup ---------- */
 
-function verifiedBadge(s) {
+const CHECK = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6.5 4.5 9.5 10.5 2.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
+const ARROW = '<span aria-hidden="true">→</span>';
+
+function stamp(s) {
+  if (s.needsManual) return '<span class="stamp stamp-warn">Требует менеджера</span>';
   const f = freshness(s.lastChecked);
-  return f.fresh
-    ? `<span class="badge verified">Проверено агентом ${f.label}</span>`
-    : `<span class="badge warn">Проверено ${f.label}</span>`;
+  if (f.fresh) return `<span class="stamp stamp-ok">${CHECK} Проверено ${f.short}</span>`;
+  return `<span class="stamp stamp-warn">Проверено ${f.label}</span>`;
 }
 
-function card(s) {
-  const f = freshness(s.lastChecked);
+function stateTags(s) {
+  const out = [];
+  if (s.urgent) out.push('<span class="tag tag-hot">Срочно</span>');
+  if (s.kind === 'rental') out.push('<span class="tag tag-rental">Прокат</span>');
+  s.special.slice(0, 2).forEach((x) => out.push(`<span class="tag">${esc(x)}</span>`));
+  return out.join('');
+}
+
+function row(s, i) {
   return `
-    <a class="card" href="#/service/${esc(s.id)}">
-      <div class="card-head">
-        <div>
+    <a class="row" href="#/service/${esc(s.id)}">
+      <span class="row-index">${pad(i + 1)}</span>
+      <div class="row-main">
+        <div class="row-title">
           <h3>${esc(s.name)}</h3>
-          <div class="card-meta">${esc(s.kindLabel)} · ${esc(s.district)} · ${s.distanceKm} км · ${openLabel(s)}</div>
+          <span class="row-kind">${esc(s.kindLabel)}</span>
         </div>
-        <div class="rating">${s.rating} <span>(${s.reviewsCount})</span></div>
+        <p class="row-desc">${esc(s.description)}</p>
+        <div class="row-tags">
+          ${stamp(s)}
+          ${stateTags(s)}
+        </div>
       </div>
-      <div class="badges">
-        ${verifiedBadge(s)}
-        ${s.needsManual ? '<span class="badge warn">Требует менеджера</span>' : ''}
-        ${s.urgent ? '<span class="badge urgent">Срочно</span>' : ''}
-        ${s.kind === 'rental' ? '<span class="badge rental">Прокат</span>' : ''}
-        ${s.special.slice(0, 2).map((x) => `<span class="badge">${esc(x)}</span>`).join('')}
+      <div class="row-meta">
+        <span>${s.distanceKm} км · ${esc(s.district)}</span>
+        <span>${openLabel(s)}</span>
+        <span>${s.rating} / 5 · ${s.reviewsCount} ${plural(s.reviewsCount, 'отзыв', 'отзыва', 'отзывов')}</span>
       </div>
-      <div class="card-bottom">
-        <div class="price">${money(s.priceFrom)} <small>${s.kind === 'rental' ? 'за день' : 'от'}</small></div>
-        <div class="card-cta">${f.fresh ? 'Оставить заявку →' : 'Проверить и связаться →'}</div>
+      <div class="row-price">
+        <span class="row-from">${s.kind === 'rental' ? 'день' : 'от'}</span>
+        <b>${money(s.priceFrom)}</b>
       </div>
+      <span class="row-arrow" aria-hidden="true">↗</span>
     </a>`;
 }
 
@@ -157,60 +175,104 @@ function card(s) {
 
 function viewSearch() {
   const results = data.services.filter(matches);
+  const checked = data.services.filter((s) => freshness(s.lastChecked).fresh).length;
+  const manual = data.services.filter((s) => s.needsManual).length;
+  const total = data.services.length;
+
+  const MONTHS = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+  const demo = data.product.demoDate.split('-').map(Number);
+  const dayNum = String(demo[2]);
+  const monthName = MONTHS[demo[1] - 1];
+
   const chips = CHIPS.map((c) => `
-    <button class="chip ${state.chips.has(c.key) ? 'active' : ''}" data-chip="${c.key}" aria-pressed="${state.chips.has(c.key)}">${c.label}</button>
+    <button class="chip ${state.chips.has(c.key) ? 'is-on' : ''}" data-chip="${c.key}" aria-pressed="${state.chips.has(c.key)}">${c.label}</button>
   `).join('');
 
   const districtOptions = ['all', ...data.districts].map((d) => `
     <option value="${esc(d)}" ${state.district === d ? 'selected' : ''}>${d === 'all' ? 'Все районы' : esc(d)}</option>
   `).join('');
 
-  const updatedToday = data.services.filter((s) => freshness(s.lastChecked).fresh).length;
-
   return `
     <section class="hero">
-      <h1>Ремонт или прокат — рядом и сегодня</h1>
-      <p>Найдите сервис, который берёт вашу технику: велосипед, э-вело, э-мопед или курьерский скутер. Цены и график проверены агентом.</p>
-      <form class="search-form" id="search-form">
-        <input id="search-input" type="search" placeholder="Например: э-мопед не заводится" value="${esc(state.q)}" autocomplete="off" aria-label="Что случилось с техникой или что нужно найти">
-        <button type="submit">Найти</button>
-      </form>
-      <div class="quick">
-        <button type="button" data-preset="urgent">Э-мопед срочно</button>
-        <button type="button" data-preset="rental">Подменный велосипед</button>
-        <button type="button" data-preset="today">Можно сегодня</button>
+      <div class="hero-copy">
+        <p class="kicker"><i></i>Ремонт · прокат · курьерская техника</p>
+        <h1>Техника встала.<br><em>Рядом есть, кто починит.</em></h1>
+        <p class="hero-lede">Мастерские, прокаты и выездные бригады, которые берут именно вашу технику. Цены и график проверяет агент — обзванивать вслепую не нужно.</p>
+
+        <form class="search" id="search-form">
+          <label class="search-label" for="search-input">Что случилось?</label>
+          <div class="search-row">
+            <input id="search-input" type="search" placeholder="Э-мопед не заводится" value="${esc(state.q)}" autocomplete="off" aria-label="Что случилось с техникой или что нужно найти">
+            <button type="submit"><span>Найти</span>${ARROW}</button>
+          </div>
+        </form>
+
+        <div class="presets">
+          <span class="presets-label">Частые запросы</span>
+          <button type="button" data-preset="urgent">Э-мопед срочно</button>
+          <button type="button" data-preset="rental">Подменный велосипед</button>
+          <button type="button" data-preset="today">Можно сегодня</button>
+        </div>
+      </div>
+
+      <aside class="day-panel">
+        <div class="day-head"><span>Сводка дня</span><span class="day-live"><i></i>агент</span></div>
+        <p class="day-date">${dayNum}<span>${monthName}</span></p>
+        <dl class="day-list">
+          <div><dt>Проверено карточек</dt><dd>${pad(checked)} / ${pad(total)}</dd></div>
+          <div><dt>Ждут менеджера</dt><dd>${pad(manual)}</dd></div>
+          <div><dt>Следующий прогон</dt><dd>03:00</dd></div>
+          <div><dt>Стоимость прогона</dt><dd>≈ 40 ₽</dd></div>
+        </dl>
+        <a class="day-link" href="#/agent">Открыть пульт агента ${ARROW}</a>
+      </aside>
+    </section>
+
+    <section class="results">
+      <div class="results-head">
+        <h2>Выдача <span class="results-count">${pad(results.length)}</span> / ${pad(total)}</h2>
+        <p class="results-note">Сегодня агент проверил ${checked} ${plural(checked, 'карточку', 'карточки', 'карточек')}. Устаревшие помечены.</p>
+      </div>
+
+      <div class="filters">
+        <div class="chips">${chips}</div>
+        <label class="sr-only" for="district">Район</label>
+        <div class="select-wrap">
+          <select id="district">${districtOptions}</select>
+        </div>
+      </div>
+
+      <div class="list">
+        ${results.length ? results.map(row).join('') : `
+          <div class="empty">
+            <span class="empty-index">00</span>
+            <div>
+              <h3>По этим условиям ничего не нашлось</h3>
+              <p>Сбросьте фильтры или загляните в пульт агента: там видно, какие карточки ещё не проверены.</p>
+            </div>
+          </div>`}
       </div>
     </section>
 
-    <div class="filters">
-      ${chips}
-      <label class="sr-only" for="district">Район</label>
-      <select id="district">${districtOptions}</select>
-    </div>
-
-    <p class="result-count">Найдено ${results.length} из ${data.services.length}. Агент проверил ${updatedToday} ${plural(updatedToday, 'карточку', 'карточки', 'карточек')} сегодня — <a href="#/agent" style="color:var(--accent-ink)">пульт агента</a>.</p>
-
-    <div class="cards">
-      ${results.length ? results.map(card).join('') : `
-        <div class="empty">
-          <p>По этим условиям ничего не нашлось.</p>
-          <p>Сбросьте фильтры или загляните в пульт агента: там видно, какие карточки ждут проверки.</p>
-        </div>`}
-    </div>
-
     <section class="compare">
-      <h2>${esc(data.comparison.title)}</h2>
-      <p class="muted">${esc(data.comparison.note)}</p>
-      <table>
+      <header class="compare-head">
+        <p class="kicker"><i></i>Гипотеза</p>
+        <h2>Почему не просто карты</h2>
+        <p class="compare-note">${esc(data.comparison.note)}</p>
+      </header>
+      <table class="compare-table">
         <thead><tr><th>Критерий</th><th>ВелоРядом</th><th>Карты</th></tr></thead>
         <tbody>
           ${data.comparison.rows.map((r) => `
-            <tr><td>${esc(r.criterion)}</td><td class="good">${esc(r.ours)}</td><td class="bad">${esc(r.maps)}</td></tr>
+            <tr>
+              <td>${esc(r.criterion)}</td>
+              <td class="yes"><span class="yes-mark">${CHECK}</span>${esc(r.ours)}</td>
+              <td class="no">${esc(r.maps)}</td>
+            </tr>
           `).join('')}
         </tbody>
       </table>
-    </section>
-  `;
+    </section>`;
 }
 
 function viewService(id) {
@@ -218,71 +280,75 @@ function viewService(id) {
   if (!s) return viewNotFound('Сервис не найден');
 
   const f = freshness(s.lastChecked);
-  const verified = f.fresh
-    ? `<span class="badge verified">Проверено агентом ${f.label}</span>`
-    : `<span class="badge warn">Проверено ${f.label} — уточните цены</span>`;
+  const verified = s.needsManual
+    ? '<span class="stamp stamp-warn">Требует менеджера</span>'
+    : f.fresh
+      ? `<span class="stamp stamp-ok">${CHECK} Проверено ${f.short}</span>`
+      : `<span class="stamp stamp-warn">Проверено ${f.label} — уточните цены</span>`;
 
   return `
-    <a class="back" href="#/">← К результатам поиска</a>
+    <a class="back" href="#/">← К выдаче</a>
     <article class="detail">
-      <div class="card-head">
-        <div>
-          <h1>${esc(s.name)}</h1>
-          <div class="card-meta">${esc(s.kindLabel)} · ${esc(s.district)}, ${esc(s.address)} · ${s.distanceKm} км · ${openLabel(s)}</div>
+      <header class="detail-head">
+        <p class="kicker"><i></i>${esc(s.kindLabel)} · ${esc(s.district)} район</p>
+        <h1>${esc(s.name)}</h1>
+        <div class="detail-meta">
+          ${verified}
+          <span>${s.distanceKm} км</span>
+          <span>${openLabel(s)}</span>
+          <span>${s.rating} / 5 · ${s.reviewsCount} ${plural(s.reviewsCount, 'отзыв', 'отзыва', 'отзывов')}</span>
         </div>
-        <div class="rating">${s.rating} <span>(${s.reviewsCount} отзывов)</span></div>
-      </div>
+      </header>
 
-      <div class="badges">
-        ${verified}
-        ${s.needsManual ? '<span class="badge warn">Требует менеджера</span>' : ''}
-        ${s.urgent ? '<span class="badge urgent">Срочно</span>' : ''}
-        ${s.openUntil === 'круглосуточно' ? '<span class="badge">Круглосуточно</span>' : `<span class="badge">Работает до ${esc(s.openUntil)}</span>`}
-        ${s.tags.slice(0, 3).map((t) => `<span class="badge">${esc(t)}</span>`).join('')}
-      </div>
+      <div class="detail-grid">
+        <div class="detail-body">
+          <p class="detail-lead">${esc(s.description)}</p>
 
-      <p class="lead">${esc(s.description)}</p>
-      <p class="muted" style="font-size:13px">${esc(s.statusNote)}. Телефон для связи: ${esc(s.phone)} (тестовый).</p>
-
-      <div class="grid-2">
-        <div>
-          <h2 class="section-title">Цены</h2>
+          <h2 class="section-label"><i></i>Цены</h2>
           <ul class="price-list">
             ${s.prices.map((p) => `
-              <li><span>${esc(p.name)}${p.note ? `<span class="note">${esc(p.note)}</span>` : ''}</span><span class="amount">${money(p.price)}</span></li>
-            `).join('')}
-          </ul>
-
-          <h2 class="section-title" style="margin-top:24px">Отзывы</h2>
-          <ul class="reviews">
-            ${s.reviews.map((r) => `
               <li>
-                <div class="review-head"><b>${esc(r.author)}</b><span>${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</span></div>
-                <p>${esc(r.text)}</p>
+                <span class="price-name">${esc(p.name)}${p.note ? `<small>${esc(p.note)}</small>` : ''}</span>
+                <span class="price-dots" aria-hidden="true"></span>
+                <span class="price-amount">${money(p.price)}</span>
               </li>
             `).join('')}
           </ul>
+
+          <h2 class="section-label"><i></i>Отзывы</h2>
+          <ul class="reviews">
+            ${s.reviews.map((r) => {
+              const initials = r.author.split(/\s+/).map((w) => w.replace(/[«»]/g, '')[0]).slice(0, 2).join('');
+              return `
+                <li>
+                  <span class="review-mark">${esc(initials)}</span>
+                  <div>
+                    <p>${esc(r.text)}</p>
+                    <footer><b>${esc(r.author)}</b><span>${r.rating} / 5</span></footer>
+                  </div>
+                </li>`;
+            }).join('')}
+          </ul>
+
+          <p class="fineprint">${esc(s.statusNote)}. Телефон ${esc(s.phone)} — тестовый, звонок никуда не уйдёт.</p>
         </div>
 
-        <aside>
-          <div class="side-box">
-            <h4>Что дальше</h4>
-            <ul>
-              <li>Заявка уходит сервису с пометкой «курьер, срочно».</li>
-              <li>Сервис перезвонит и подтвердит цену.</li>
-              <li>Вам начисляется промокод 10% на первый ремонт.</li>
-            </ul>
+        <aside class="detail-side">
+          <div class="order-card">
+            <p class="order-label">Заявка в сервис</p>
+            <p class="order-title">Перезвонят и назовут точную цену</p>
+            <a class="btn btn-primary btn-block" href="#/lead/${esc(s.id)}">Оставить заявку ${ARROW}</a>
+            <a class="order-phone" href="tel:${esc(s.phone.replace(/[^\d+]/g, ''))}">${esc(s.phone)}</a>
+            <p class="order-note">Бесплатно. Номер видит только сервис.</p>
           </div>
-          <div class="side-box">
-            <h4>Платформа бесплатна</h4>
-            <ul><li>Пользователь не платит за подбор и заявку.</li></ul>
-          </div>
-        </aside>
-      </div>
 
-      <div class="cta-row">
-        <a class="btn btn-primary" href="#/lead/${esc(s.id)}">Оставить заявку</a>
-        <a class="btn btn-ghost" href="tel:${esc(s.phone.replace(/[^\d+]/g, ''))}">Позвонить</a>
+          <dl class="facts">
+            <div><dt>Район</dt><dd>${esc(s.district)}</dd></div>
+            <div><dt>Адрес</dt><dd>${esc(s.address)}</dd></div>
+            <div><dt>Часы</dt><dd>${esc(s.openUntil)}</dd></div>
+            <div><dt>Техника</dt><dd>${s.tags.map(esc).join(', ')}</dd></div>
+          </dl>
+        </aside>
       </div>
     </article>`;
 }
@@ -293,13 +359,17 @@ function viewLead(id) {
 
   return `
     <a class="back" href="#/service/${esc(s.id)}">← К сервису</a>
-    <section class="panel">
-      <h1>Заявка в «${esc(s.name)}»</h1>
-      <p class="sub">В рабочей версии сервис перезвонит и подтвердит цену. Заявка бесплатная, номер не уходит наружу — это прототип.</p>
+    <section class="form-wrap">
+      <header class="form-head">
+        <p class="kicker"><i></i>Заявка · ${esc(s.kindLabel)}</p>
+        <h1>${esc(s.name)}</h1>
+        <p class="form-sub">Оставьте номер — сервис перезвонит и подтвердит цену и время. В прототипе заявка остаётся в браузере.</p>
+      </header>
 
-      <div class="summary">
-        <b>${esc(s.name)}</b>
-        <span>${esc(s.district)} · ${s.distanceKm} км · ${money(s.priceFrom)} ${s.kind === 'rental' ? 'за день' : 'от'}</span>
+      <div class="summary-line">
+        <span>${esc(s.district)} · ${s.distanceKm} км</span>
+        <span>${openLabel(s)}</span>
+        <span>${s.kind === 'rental' ? 'день' : 'от'} ${money(s.priceFrom)}</span>
       </div>
 
       <form id="lead-form" novalidate>
@@ -310,7 +380,7 @@ function viewLead(id) {
         <div class="field">
           <label for="lead-phone">Телефон</label>
           <input id="lead-phone" name="phone" type="tel" placeholder="+7 (900) 123-45-67" autocomplete="tel" aria-describedby="lead-error">
-          <div class="hint">Тестовые данные: номер никуда не отправляется.</div>
+          <span class="field-hint">Тестовые данные: номер никуда не отправляется.</span>
         </div>
         <div class="field">
           <label for="lead-time">Когда удобно</label>
@@ -322,7 +392,8 @@ function viewLead(id) {
           </select>
         </div>
         <div class="form-error" id="lead-error" role="alert"></div>
-        <button class="btn btn-primary" type="submit" style="width:100%">Отправить заявку</button>
+        <button class="btn btn-primary btn-block" type="submit">Отправить заявку ${ARROW}</button>
+        <p class="fineprint">Нажимая кнопку, вы соглашаетесь на обработку номера сервисом. Это прототип — согласие никуда не уходит.</p>
       </form>
     </section>`;
 }
@@ -332,19 +403,35 @@ function leadSuccess(leadId) {
   const lead = leads.find((l) => l.id === leadId) || leads[0];
   if (!lead) return viewNotFound('Заявка не найдена');
 
+  const when = new Date(lead.createdAt);
+  const dt = `${pad(when.getDate())}.${pad(when.getMonth() + 1)} · ${pad(when.getHours())}:${pad(when.getMinutes())}`;
+
   return `
-    <section class="panel success">
-      <div class="check">✓</div>
-      <h1>Заявка ${esc(lead.id)} создана</h1>
-      <p>«${esc(lead.serviceName)}» — ${esc(lead.slot)}. Номер для связи: ${esc(lead.phone)}.</p>
-      <p>В рабочей версии сервис получит заявку и перезвонит в течение 15 минут. Сейчас это заглушка: заявка сохранена только в браузере и никуда не уходит.</p>
-      <p>Промокод на первый ремонт:</p>
-      <div class="promo">${esc(lead.promo)}</div>
-      <p class="muted" style="font-size:13px">В рабочей версии заявка уйдёт сервису в мессенджер и менеджеру платформы.</p>
-      <div class="cta-row" style="justify-content:center">
-        <a class="btn btn-primary" href="#/">Вернуться к поиску</a>
-        <a class="btn btn-ghost" href="#/agent">Посмотреть заявку в пульте агента</a>
+    <section class="receipt">
+      <div class="receipt-head"><span>ВелоРядом / заявка</span><span>${dt}</span></div>
+      <div class="receipt-check" aria-hidden="true">${CHECK}</div>
+      <h1>Заявка создана</h1>
+      <p class="receipt-id">№ ${esc(lead.id)}</p>
+
+      <dl class="receipt-lines">
+        <div><dt>Сервис</dt><dd>${esc(lead.serviceName)}</dd></div>
+        <div><dt>Когда</dt><dd>${esc(lead.slot)}</dd></div>
+        <div><dt>Телефон</dt><dd>${esc(lead.phone)}</dd></div>
+        <div><dt>Ответ</dt><dd>до 15 минут*</dd></div>
+      </dl>
+
+      <div class="promo">
+        <b>${esc(lead.promo)}</b>
+        <span>−10% на первый ремонт</span>
       </div>
+
+      <p class="fineprint">* В рабочей версии сервис получит заявку и перезвонит. Сейчас это заглушка: данные остались в браузере, наружу не ушли.</p>
+
+      <div class="receipt-actions">
+        <a class="btn btn-primary" href="#/">Вернуться к выдаче</a>
+        <a class="btn btn-ghost" href="#/agent">Заявка в пульте агента</a>
+      </div>
+      <div class="receipt-foot">спасибо · это прототип ДЗ №2</div>
     </section>`;
 }
 
@@ -357,37 +444,38 @@ function viewAgent() {
     const f = freshness(s.lastChecked);
     return `
       <tr>
-        <td data-label="Сервис"><b>${esc(s.name)}</b><br><span class="muted">${esc(s.district)} · ${s.distanceKm} км</span></td>
+        <td data-label="Сервис"><b>${esc(s.name)}</b><span class="table-sub">${esc(s.district)} · ${s.distanceKm} км</span></td>
         <td data-label="Свежесть"><span class="${f.fresh ? 'fresh' : 'stale'}">${f.label}</span></td>
         <td data-label="Статус">${esc(s.statusNote)}</td>
       </tr>`;
   }).join('');
 
   return `
-    <div class="agent-head">
+    <div class="page-head">
       <div>
-        <h1>Пульт ИИ-агента <span class="badge warn" style="vertical-align:middle">заглушка</span></h1>
-        <p>Агент каждый день собирает карточки сервисов и проката из открытых источников: сайты, 2ГИС, Telegram-каналы. Сверяет цены и график, помечает устаревшее. В прототипе прогон имитируется.</p>
+        <p class="kicker"><i></i>Внутренний экран · заглушка</p>
+        <h1>Пульт агента</h1>
+        <p class="page-lede">Раз в сутки агент обходит сайты сервисов, 2ГИС и Telegram-каналы, сверяет цены и график. Здесь видно, что он нашёл и где нужен человек. Прогон в прототипе имитируется.</p>
       </div>
       <a class="btn btn-ghost" href="#/">← В каталог</a>
     </div>
 
     <div class="metrics">
-      <div class="metric"><b>${data.services.length}</b><span>карточек в базе</span></div>
-      <div class="metric"><b>${checked}</b><span>проверено сегодня</span></div>
-      <div class="metric"><b>${leads.length}</b><span>${plural(leads.length, 'заявка', 'заявки', 'заявок')} с прототипа</span></div>
+      <div class="metric"><b>${pad(data.services.length)}</b><span>карточек в базе</span></div>
+      <div class="metric"><b>${pad(checked)}</b><span>проверено сегодня</span></div>
+      <div class="metric"><b>${pad(leads.length)}</b><span>${plural(leads.length, 'заявка', 'заявки', 'заявок')} с прототипа</span></div>
     </div>
 
-    <div class="agent-actions">
+    <div class="agent-bar">
       <button class="btn btn-primary" id="run-agent" ${state.agentRun ? 'disabled' : ''}>${state.agentRun ? 'Агент работает…' : 'Запустить прогон'}</button>
-      <button class="btn btn-ghost" id="reset-agent" ${state.agentRun ? 'disabled' : ''}>Сбросить прогон</button>
-      <span class="muted" style="font-size:13px">Следующий плановый прогон — 03:00. Ориентир стоимости: 40 ₽ на город.</span>
-      ${manual ? `<span class="badge warn">${manual} ${plural(manual, 'карточка ждёт', 'карточки ждут', 'карточек ждут')} менеджера</span>` : ''}
+      <button class="btn btn-ghost" id="reset-agent" ${state.agentRun ? 'disabled' : ''}>Сбросить</button>
+      <span class="agent-hint">Следующий прогон — 03:00 · ≈ 40 ₽ на город</span>
+      ${manual ? `<span class="stamp stamp-warn">${manual} ${plural(manual, 'карточка ждёт', 'карточки ждут', 'карточек ждут')} менеджера</span>` : ''}
     </div>
 
     <div class="log" id="agent-log">${state.agentLog.length ? state.agentLog.join('\n') : 'Лог прогона появится здесь.'}</div>
 
-    <div class="agent-table-wrap">
+    <div class="table-wrap">
       <table class="agent-table">
         <thead><tr><th>Сервис</th><th>Свежесть</th><th>Статус</th></tr></thead>
         <tbody>${rows}</tbody>
@@ -395,23 +483,29 @@ function viewAgent() {
     </div>
 
     <section class="leads">
-      <h2>Заявки с прототипа <span class="muted" style="font-weight:400;font-size:13px">(это и есть лиды для сервиса)</span></h2>
-      <p class="muted" style="font-size:13px;margin:0 0 10px">Сервис платит подписку за размещение и лиды, пользователь — ничего. Здесь видно, за что именно платит сервис.</p>
+      <div class="leads-head">
+        <h2>Заявки <span class="leads-count">${pad(leads.length)}</span></h2>
+        <p>Это лиды для сервиса — за них он и платит подписку. Пользователь не платит ничего.</p>
+      </div>
       ${leads.length ? `<ul>${leads.map((l) => `
         <li>
-          <b>${esc(l.id)}</b> · ${esc(l.serviceName)} — ${esc(l.name || 'без имени')}, ${esc(l.phone)}
-          <div class="lead-meta">${esc(l.slot)} · промокод ${esc(l.promo)} · ${new Date(l.createdAt).toLocaleString('ru-RU')}</div>
+          <span class="lead-id">${esc(l.id)}</span>
+          <span class="lead-main"><b>${esc(l.serviceName)}</b> · ${esc(l.name || 'без имени')}, ${esc(l.phone)}</span>
+          <span class="lead-meta">${esc(l.slot)} · промокод ${esc(l.promo)}</span>
         </li>`).join('')}</ul>`
-      : '<p class="muted">Пока нет. Оформите заявку из каталога — она появится здесь.</p>'}
+      : '<p class="leads-empty">Пока нет. Оформите заявку из каталога — она появится здесь.</p>'}
     </section>`;
 }
 
 function viewNotFound(msg) {
   return `
-    <section class="panel">
-      <h1>${esc(msg)}</h1>
-      <p class="sub">Проверьте ссылку или вернитесь в каталог.</p>
-      <a class="btn btn-primary" href="#/">В каталог</a>
+    <section class="empty empty-page">
+      <span class="empty-index">404</span>
+      <div>
+        <h3>${esc(msg)}</h3>
+        <p>Проверьте ссылку или вернитесь в каталог.</p>
+        <p style="margin-top:16px"><a class="btn btn-primary" href="#/">В каталог</a></p>
+      </div>
     </section>`;
 }
 
@@ -462,7 +556,7 @@ function runAgent() {
   render();
 
   const now = new Date();
-  const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const time = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
 
   const steps = [
     [`${time} Запуск агента: 5 карточек, 4 источника`, ''],
@@ -493,7 +587,7 @@ function runAgent() {
         }
       });
       state.agentRun = false;
-      state.agentLog.push('Карточки обновлены. Вернитесь в каталог — бейджи «проверено сегодня» уже там.');
+      state.agentLog.push('Карточки обновлены. Вернитесь в каталог — бейджи «проверено» уже там.');
       saveAgentResult();
       render();
       return;
@@ -541,8 +635,7 @@ function bindSearch() {
     });
   });
 
-  const district = document.getElementById('district');
-  district?.addEventListener('change', (e) => {
+  document.getElementById('district')?.addEventListener('change', (e) => {
     state.district = e.target.value;
     persistFilters();
     render();
@@ -587,6 +680,7 @@ function bindLead(id) {
 
     errEl.textContent = '';
     errEl.classList.remove('show');
+
     const s = byId(id);
     const lead = {
       id: 'VR-' + Date.now().toString().slice(-6),
@@ -647,11 +741,14 @@ async function init() {
     data = await res.json();
   } catch (err) {
     app.innerHTML = `
-      <section class="panel">
-        <h1>Не удалось загрузить данные</h1>
-        <p class="sub">Откройте прототип через локальный сервер:</p>
-        <pre style="background:#0f172a;color:#cbd5e1;padding:14px;border-radius:10px">python -m http.server 8080 -d prototype</pre>
-        <p class="sub">и перейдите на <b>http://localhost:8080</b>. Ошибка: ${esc(err.message)}</p>
+      <section class="empty empty-page">
+        <span class="empty-index">!</span>
+        <div>
+          <h3>Не удалось загрузить данные</h3>
+          <p>Откройте прототип через локальный сервер:</p>
+          <pre class="code">python -m http.server 8080 -d prototype</pre>
+          <p>и перейдите на <b>http://localhost:8080</b>. Ошибка: ${esc(err.message)}</p>
+        </div>
       </section>`;
     return;
   }
@@ -659,6 +756,10 @@ async function init() {
   savedFilters();
   initialServices = structuredClone(data.services);
   restoreAgentResult();
+  const MONTHS_SHORT = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+  const demo = data.product.demoDate.split('-').map(Number);
+  const tickerDate = document.querySelector('.ticker-date');
+  if (tickerDate) tickerDate.textContent = `${demo[2]} ${MONTHS_SHORT[demo[1] - 1]} ${demo[0]}`;
   window.addEventListener('hashchange', render);
   render();
 }

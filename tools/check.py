@@ -115,6 +115,10 @@ def main() -> int:
         if not (PROTO / name).exists():
             fail(f"prototype/{name} не найден")
 
+    for font in ("golos-cyr.woff2", "golos-lat.woff2", "unbounded-cyr.woff2", "unbounded-lat.woff2"):
+        if not (PROTO / "fonts" / font).exists():
+            fail(f"prototype/fonts/{font} не найден")
+
     html = (PROTO / "index.html").read_text(encoding="utf-8")
     for needle in ('id="app"', "styles.css", "app.js"):
         if needle not in html:
