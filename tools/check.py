@@ -138,7 +138,47 @@ def main() -> int:
         if hardcoded not in js:
             fail(f"app.js: потеряна ссылка на {hardcoded}")
 
+    demo_date = product.get("demoDate", "")
+    fresh = [s.get("id") for s in services if s.get("lastChecked") == demo_date]
+    if len(fresh) != 3:
+        fail(f"requirements: ожидалось 3 карточки с lastChecked={demo_date}, найдено {len(fresh)}")
+
+    check_economics()
+    check_docs()
+
     return report(services, comparison)
+
+
+def check_economics() -> None:
+    """Арифметика границ окупаемости пакетов: чек 3250 ₽, подписка 3000 ₽."""
+    import math
+
+    check = 3250.0
+    sub = 3000.0
+    for margin, need10, need5 in ((0.30, 31, 62), (0.50, 19, 37), (0.65, 15, 29)):
+        unit = check * margin
+        got10 = math.ceil(sub / unit / 10 * 100)
+        got5 = math.ceil(sub / unit / 5 * 100)
+        if (got10, got5) != (need10, need5):
+            fail(f"границы окупаемости при марже {margin:.0%}: получено {got10}/{got5}%, ожидалось {need10}/{need5}%")
+    if round(0.6 * 10 * check * 0.65 - sub) != 9675:
+        fail("таблица прибыли: 60% при марже 65% должно быть 9675 ₽")
+
+
+def check_docs() -> None:
+    """Защита от возврата старых противоречий после правок ревью 14.12."""
+    docs = {p.name: p.read_text(encoding="utf-8") for p in (ROOT / "docs").glob("*.md")}
+    forbidden = {
+        "fin-model.md": ["6–12 млн", "12–15 заявок", "9 680"],
+        "case.md": ["окупается за **3 ремонта", "в карточках 1 500–3 500"],
+        "team-brief.md": ["за 3 ремонта", "12–15 заявок"],
+        "video-script.md": ["пять ремонтов", "чек 2 000"],
+    }
+    for name, needles in forbidden.items():
+        text = docs.get(name, "")
+        for needle in needles:
+            if needle in text:
+                fail(f"{name}: осталась устаревшая формулировка «{needle}»")
 
 
 def report(services=None, comparison=None) -> int:
